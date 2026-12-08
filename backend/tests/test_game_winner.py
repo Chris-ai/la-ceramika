@@ -2,7 +2,7 @@ import unittest
 from uuid import uuid4
 
 from app.models import Game, GameHex, GameTeam
-from app.services.game_service import serialize_game
+from app.services.game_service import serialize_game, update_territory_finish
 
 
 class GameWinnerTest(unittest.TestCase):
@@ -34,3 +34,24 @@ class GameWinnerTest(unittest.TestCase):
 
     def test_empty_board_has_no_winner(self):
         self.assertIsNone(serialize_game(self.game)["winnerTeamId"])
+
+    def test_game_state_exposes_configured_streak_threshold(self):
+        self.game.streak_to_bonus = 5
+        self.assertEqual(serialize_game(self.game)["streakToBonus"], 5)
+
+    def test_destroyed_hexes_keep_target_fixed_and_last_owner_can_win_below_it(self):
+        self.game.status = "ACTIVE"
+        self.game.win_condition = "ELIMINATION"
+        self.tile(self.teams[0].id)
+        self.tile(self.teams[0].id)
+        self.tile(self.teams[0].id)
+        self.tile(self.teams[1].id)
+        self.tile(None, "DESTROYED")
+
+        update_territory_finish(self.game)
+        self.assertEqual(serialize_game(self.game)["territoryTarget"], 4)
+        self.assertEqual(self.game.status, "ACTIVE")
+
+        self.game.hexes[3].owner_team_id = None
+        update_territory_finish(self.game)
+        self.assertEqual(serialize_game(self.game)["winnerTeamId"], self.teams[0].id)

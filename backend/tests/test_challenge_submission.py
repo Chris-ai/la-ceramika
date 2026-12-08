@@ -75,6 +75,18 @@ class SubmissionTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             next_player(self.session, self.game.id)
 
+    def test_neutral_capture_reaching_target_finishes_with_an_opponent_still_on_board(self):
+        self.session.add(GameHex(game_id=self.game.id, q=-1, r=0, owner_team_id=self.teams[0].id))
+        self.session.flush()
+        start_challenge(self.session, self.game.id, self.target.id, "RUSH")
+        result = submit_answer(self.session, self.game.id, self.target.id, "RUSH",
+                               ChallengeResult(challengeId=self.challenge.id, answers=["redbull"]))
+
+        self.assertEqual(result["game"]["territoryTarget"], 3)
+        self.assertEqual(result["game"]["status"], "FINISHED")
+        self.assertEqual(result["game"]["winnerTeamId"], self.teams[0].id)
+        self.assertEqual(self.enemy.owner_team_id, self.teams[1].id)
+
     def test_roulette_retry_returns_same_draw(self):
         start_challenge(self.session, self.game.id, self.target.id, "GAMBLE")
         challenge_id = self.roulette.id

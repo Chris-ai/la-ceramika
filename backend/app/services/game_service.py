@@ -1,5 +1,6 @@
 import math
 import random
+from collections import Counter
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -84,24 +85,53 @@ def choose_bases(hexes: list[tuple[int, int]], team_count: int) -> list[tuple[in
     return best
 
 
+def territory_scores(game: Game) -> Counter[UUID]:
+    return Counter(
+        tile.owner_team_id for tile in game.hexes
+        if tile.status == "ACTIVE" and tile.owner_team_id is not None
+    )
+
+
+def territory_target(game: Game) -> int | None:
+    if game.win_condition != "ELIMINATION" or not game.teams:
+        return None
+    # Destroyed tiles and eliminated teams are still part of the initial counts.
+    return math.ceil(3 * len(game.hexes) / (2 * len(game.teams)))
+
+
+def update_territory_finish(game: Game) -> None:
+    target = territory_target(game)
+    if target is None:
+        return
+    leaders = territory_scores(game).most_common(2)
+    if len(leaders) == 1 or (
+        len(leaders) == 2 and leaders[0][1] >= target and leaders[0][1] > leaders[1][1]
+    ):
+        game.status = "FINISHED"
+        game.finished_at = game.finished_at or datetime.now(timezone.utc)
+    elif game.status == "FINISHED":
+        game.status = "ACTIVE"
+        game.finished_at = None
+
+
 def serialize_game(game: Game) -> dict:
     index_by_id = {team.id: index for index, team in enumerate(game.teams)}
-    scores = {team.id: 0 for team in game.teams}
-    for tile in game.hexes:
-        if tile.status == "ACTIVE" and tile.owner_team_id in scores:
-            scores[tile.owner_team_id] += 1
-    highest = max(scores.values(), default=0)
-    leaders = [team_id for team_id, score in scores.items() if score == highest and score > 0]
-    winner_id = leaders[0] if game.status == "FINISHED" and game.final_statistics is None and len(leaders) == 1 else None
+    leaders = territory_scores(game).most_common(2)
+    winner_id = None
+    if game.status == "FINISHED" and game.final_statistics is None and leaders:
+        if len(leaders) == 1 or leaders[0][1] > leaders[1][1]:
+            winner_id = leaders[0][0]
     return {
         "gameId": game.id,
         "status": game.status,
         "winnerTeamId": winner_id,
         "finalStatistics": game.final_statistics,
         "hexCount": len(game.hexes),
+        "territoryTarget": territory_target(game),
         "currentTeamId": game.current_team_id,
         "currentRound": game.current_round,
         "baseMoveUsed": game.base_move_used,
+        "streakToBonus": game.streak_to_bonus or 3,
         "resurrectionPending": game.resurrection_challenge_id is not None,
         "teams": [{"id": team.id, "color": team.color, "avatar": team.avatar, "turnOrder": team.turn_order, "status": team.status, "streak": team.streak, "bonusMoves": team.bonus_moves} for team in game.teams],
         "hexes": [{"id": item.id, "q": item.q, "r": item.r, "ownerTeamIndex": index_by_id.get(item.owner_team_id), "isBase": item.is_base, "status": item.status, "availableChallenges": [challenge.type for challenge in item.challenges if challenge.status == "AVAILABLE"]} for item in game.hexes],

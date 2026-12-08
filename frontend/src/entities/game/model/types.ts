@@ -36,9 +36,11 @@ export type Game = {
   currentRound?: number
   resurrectionPending?: boolean
   baseMoveUsed?: boolean
+  streakToBonus?: number
   hexes: Hex[]
   teams: GameTeam[]
   hexCount: number
+  territoryTarget?: number | null
 }
 
 export type GameSummary = {

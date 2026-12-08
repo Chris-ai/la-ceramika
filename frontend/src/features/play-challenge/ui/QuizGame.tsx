@@ -2,6 +2,7 @@ import type { ChallengeAnswer } from '../api/challengeApi'
 import { useEffect, useRef, useState } from 'react'
 import type { QuizQuestion } from '../model/quizData'
 import { QuizOrderList } from './QuizOrderList'
+import { ChallengeAction, type ChallengeCompletion } from './ChallengeAction'
 import './QuizGame.css'
 
 const shuffle = <T,>(items: T[]) => {
@@ -28,17 +29,17 @@ const evaluateAnswer = (question: QuizQuestion, answer: string | null, order: st
 
 export function QuizGame({
   question,
-  start,
   onResolved,
+  completion,
 }: {
   question: QuizQuestion
-  start: boolean
   onResolved: (result: 'WIN' | 'LOSS', answer?: ChallengeAnswer) => void
+  completion: ChallengeCompletion
 }) {
   const [abcdChoices] = useState(() => (question.type === 'ABCD' ? shuffle(question.options) : []))
   const [orderChoices] = useState(() => (question.type === 'ORDER' ? shuffle(question.options) : []))
-  const [typedQuestion, setTypedQuestion] = useState('')
-  const [isReady, setIsReady] = useState(false)
+  const [introPhase, setIntroPhase] = useState<'category' | 'rolling' | 'ready'>('category')
+  const isReady = introPhase === 'ready'
   const [timeLeft, setTimeLeft] = useState(QUIZ_TIME_SECONDS)
   const [answer, setAnswer] = useState<string | null>(null)
   const [order, setOrder] = useState<string[]>([])
@@ -48,18 +49,15 @@ export function QuizGame({
   const resolvedRef = useRef(false)
 
   useEffect(() => {
-    if (!start) return
-    let index = 0
-    const typing = window.setInterval(() => {
-      index += 1
-      setTypedQuestion(question.question.slice(0, index))
-      if (index >= question.question.length) {
-        window.clearInterval(typing)
-        window.setTimeout(() => setIsReady(true), 220)
-      }
-    }, 38)
-    return () => window.clearInterval(typing)
-  }, [question.question, start])
+    const categoryDuration = 1100
+    const transitionDuration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 360
+    const roll = window.setTimeout(() => setIntroPhase('rolling'), categoryDuration)
+    const ready = window.setTimeout(() => setIntroPhase('ready'), categoryDuration + transitionDuration)
+    return () => {
+      window.clearTimeout(roll)
+      window.clearTimeout(ready)
+    }
+  }, [])
 
   function checkAnswer() {
     if (resolvedRef.current || timeLeft <= 0) return
@@ -110,11 +108,11 @@ export function QuizGame({
   }
   return (
     <div className="quiz-game">
-      <div className="quiz-question-wrap">
-        <h3>
-          {typedQuestion}
-          <span className={isReady ? 'typing-caret typing-caret--done' : 'typing-caret'} aria-hidden="true" />
-        </h3>
+      <div className="quiz-question-wrap" data-phase={introPhase}>
+        <div className="quiz-category" aria-hidden={introPhase !== 'category'}>
+          <span>{question.category}</span>
+        </div>
+        <h3 aria-hidden={introPhase === 'category'}>{question.question}</h3>
       </div>
       <div className={`quiz-controls ${isReady ? 'quiz-controls--visible' : 'quiz-controls--waiting'}`}>
         <div className="quiz-clock">
@@ -154,28 +152,29 @@ export function QuizGame({
             ))}
           </div>
         ) : (
-          <>
-            <p className="quiz-order-hint">Wybierz elementy. Użyj uchwytu, aby zmienić ich kolejność.</p>
-            <div className="quiz-order-pool">
-              {orderChoices.map((option, index) => {
-                const position = order.indexOf(option.text)
-                return (
-                  <button
-                    type="button"
-                    key={option.text}
-                    disabled={orderDisabled || position >= 0}
-                    style={{ animationDelay: `${index * 80}ms` }}
-                    className={`quiz-order-choice ${position >= 0 ? 'quiz-order-choice--used' : ''}`}
-                    onClick={() => {
-                      const current = orderRef.current
-                      if (current.length < 4 && !current.includes(option.text))
-                        updateOrder([...current, option.text])
-                    }}
-                  >
-                    {option.text}
-                  </button>
-                )
-              })}
+          <div className="quiz-order">
+            <div className="quiz-order-options">
+              <div className="quiz-order-pool">
+                {orderChoices.map((option, index) => {
+                  const position = order.indexOf(option.text)
+                  return (
+                    <button
+                      type="button"
+                      key={option.text}
+                      disabled={orderDisabled || position >= 0}
+                      style={{ animationDelay: `${index * 80}ms` }}
+                      className={`quiz-order-choice ${position >= 0 ? 'quiz-order-choice--used' : ''}`}
+                      onClick={() => {
+                        const current = orderRef.current
+                        if (current.length < 4 && !current.includes(option.text))
+                          updateOrder([...current, option.text])
+                      }}
+                    >
+                      {option.text}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
             <QuizOrderList
               order={order}
@@ -183,14 +182,16 @@ export function QuizGame({
               expectedOrder={expectedOrder}
               onChange={updateOrder}
             />
-          </>
+          </div>
         )}
         <div className="quiz-submit-slot">
-          {!result && canSubmit && (
-            <button type="button" className="quiz-submit" onClick={checkAnswer}>
-              Zatwierdź
-            </button>
-          )}
+          <ChallengeAction
+            className="quiz-submit"
+            label={result ? 'Zapisuję…' : 'Zatwierdź'}
+            disabled={!isReady || !canSubmit || !!result || timeLeft <= 0}
+            onClick={checkAnswer}
+            completion={completion}
+          />
         </div>
         {result && (
           <span className="quiz-result-announcement" role="status">

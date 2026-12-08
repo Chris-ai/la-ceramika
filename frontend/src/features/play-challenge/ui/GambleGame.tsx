@@ -3,11 +3,13 @@ import { useState } from 'react'
 import { randomGambleType, randomMoreLess } from '../model/gambleData'
 import { MoreLessGame } from './MoreLessGame'
 import { RouletteGame } from './RouletteGame'
+import type { ChallengeCompletion } from './ChallengeAction'
 import './GambleGame.css'
 
 type GambleResult = 'WIN' | 'LOSS'
 
 type GambleGameProps = {
+  completion: ChallengeCompletion
   onResolved: (result: GambleResult, answer?: ChallengeAnswer) => void
   gambleType?: 'MORE_LESS' | 'ROULETTE' | null
   payload?: unknown
@@ -20,14 +22,23 @@ type GambleGameProps = {
 }
 
 export function GambleGame(props: GambleGameProps) {
-  const { onResolved, gambleType, payload, onRouletteSpin, onRouletteResolved } = props
+  const { completion, onResolved, gambleType, payload, onRouletteSpin, onRouletteResolved } = props
   const [type] = useState(() => gambleType ?? randomGambleType())
   if (type === 'MORE_LESS') {
     return (
-      <MoreLessGame onResolved={onResolved} initialQuestion={payload as ReturnType<typeof randomMoreLess>} />
+      <MoreLessGame
+        completion={completion}
+        onResolved={onResolved}
+        initialQuestion={payload as ReturnType<typeof randomMoreLess>}
+      />
     )
   }
   return (
-    <RouletteGame onResolved={onResolved} onSpin={onRouletteSpin} onServerResolved={onRouletteResolved} />
+    <RouletteGame
+      completion={completion}
+      onResolved={onResolved}
+      onSpin={onRouletteSpin}
+      onServerResolved={onRouletteResolved}
+    />
   )
 }

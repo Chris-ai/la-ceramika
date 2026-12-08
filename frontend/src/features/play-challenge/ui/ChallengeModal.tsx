@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '@iconify/react/offline'
 import closeIcon from '@iconify-icons/heroicons/x-mark'
 import { QuizGame } from './QuizGame'
 import { ChallengeConfetti } from './ChallengeConfetti'
+import type { ChallengeCompletion } from './ChallengeAction'
 import { randomQuizQuestion, type QuizQuestion } from '../model/quizData'
 import { RushGame } from './RushGame'
 import { randomRushTask, type RushTask } from '../model/rushData'
@@ -36,16 +37,11 @@ export function ChallengeModal({
   const [quizQuestion, setQuizQuestion] = useState<QuizQuestion | null>(() =>
     initialType === 'QUIZ' ? ((challengeData?.payload as QuizQuestion) ?? randomQuizQuestion()) : null,
   )
-  const [quizIntroDone, setQuizIntroDone] = useState(false)
   const [rushTask, setRushTask] = useState<RushTask | null>(() =>
     initialType === 'RUSH' ? ((challengeData?.payload as RushTask) ?? randomRushTask()) : null,
   )
   const [verdict, setVerdict] = useState<ChallengeVerdict | null>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
-  const modalRef = useRef<HTMLElement>(null)
-  const headingRef = useRef<HTMLDivElement>(null)
-  const bodyRef = useRef<HTMLDivElement>(null)
-  const footerRef = useRef<HTMLElement>(null)
   const resolutionStarted = useRef(false)
   const pendingAnswer = useRef<ChallengeAnswer>({})
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -61,11 +57,21 @@ export function ChallengeModal({
         .then(setVerdict)
         .catch((error: unknown) => {
           setSaveError(error instanceof Error ? error.message : 'Nie udało się zapisać wyniku.')
-          resolutionStarted.current = false
         })
     },
     [onResolve],
   )
+  const completion: ChallengeCompletion = verdict
+    ? { label: 'Wróć do mapy', onClick: () => onReturn(verdict) }
+    : saveError
+      ? {
+          label: 'Ponów zapis',
+          onClick: () => {
+            resolutionStarted.current = false
+            handleResolved('LOSS', pendingAnswer.current)
+          },
+        }
+      : null
   useEffect(() => {
     if (selected === null) closeRef.current?.focus()
     const handleEscape = (event: KeyboardEvent) => {
@@ -74,26 +80,6 @@ export function ChallengeModal({
     window.addEventListener('keydown', handleEscape)
     return () => window.removeEventListener('keydown', handleEscape)
   }, [onClose, selected])
-  useEffect(() => {
-    if (selected !== 'QUIZ') return
-    const timeout = window.setTimeout(() => setQuizIntroDone(true), 1350)
-    return () => window.clearTimeout(timeout)
-  }, [selected, quizQuestion])
-  useLayoutEffect(() => {
-    const modal = modalRef.current
-    const heading = headingRef.current
-    const body = bodyRef.current
-    if (!modal || !heading || !body) return
-    const fitContent = () => {
-      modal.style.height = `${heading.offsetHeight + body.scrollHeight + (footerRef.current?.offsetHeight ?? 0)}px`
-    }
-    fitContent()
-    const observer = new ResizeObserver(fitContent)
-    observer.observe(heading)
-    observer.observe(body)
-    if (footerRef.current) observer.observe(footerRef.current)
-    return () => observer.disconnect()
-  }, [selected, verdict, saveError])
   return (
     <div
       className="challenge-overlay"
@@ -103,26 +89,15 @@ export function ChallengeModal({
     >
       {verdict === 'WIN' && <ChallengeConfetti />}
       <section
-        ref={modalRef}
-        className={`challenge-modal ${activeOption ? 'challenge-modal--stage' : ''}`}
+        className={`challenge-modal ${activeOption ? 'challenge-modal--stage' : ''} ${selected === 'QUIZ' ? 'challenge-modal--quiz' : ''}`}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="challenge-title"
+        aria-label={activeOption?.label}
+        aria-labelledby={activeOption ? undefined : 'challenge-title'}
       >
-        <div ref={headingRef} className="challenge-heading">
-          {activeOption ? (
-            <>
-              <span id="challenge-title" className="challenge-title-placeholder">
-                {activeOption.label}
-              </span>
-              <span className="challenge-active-icon" style={{ backgroundColor: activeOption.color }}>
-                <Icon icon={activeOption.icon} aria-hidden="true" />
-              </span>
-            </>
-          ) : (
+        {!activeOption && (
+          <div className="challenge-heading">
             <h2 id="challenge-title">Wybierz wyzwanie</h2>
-          )}
-          {!activeOption && (
             <button
               ref={closeRef}
               type="button"
@@ -132,12 +107,9 @@ export function ChallengeModal({
             >
               <Icon icon={closeIcon} aria-hidden="true" />
             </button>
-          )}
-        </div>
-        {activeOption?.type === 'QUIZ' && quizQuestion && (
-          <div className="challenge-category-stamp">{quizQuestion.category}</div>
+          </div>
         )}
-        <div ref={bodyRef} className="challenge-body">
+        <div className="challenge-body">
           {activeOption ? (
             <div className="challenge-stage">
               <div
@@ -145,14 +117,15 @@ export function ChallengeModal({
                 aria-label={`Miejsce rozgrywki ${activeOption.label}`}
               >
                 {activeOption.type === 'QUIZ' && quizQuestion && (
-                  <QuizGame question={quizQuestion} start={quizIntroDone} onResolved={handleResolved} />
+                  <QuizGame question={quizQuestion} onResolved={handleResolved} completion={completion} />
                 )}
                 {activeOption.type === 'RUSH' && rushTask && (
-                  <RushGame task={rushTask} onResolved={handleResolved} />
+                  <RushGame task={rushTask} onResolved={handleResolved} completion={completion} />
                 )}
                 {activeOption.type === 'GAMBLE' && (
                   <GambleGame
                     onResolved={handleResolved}
+                    completion={completion}
                     gambleType={challengeData?.gambleType}
                     payload={challengeData?.payload}
                     onRouletteSpin={onRouletteSpin}
@@ -161,6 +134,11 @@ export function ChallengeModal({
                       setVerdict(result)
                     }}
                   />
+                )}
+                {saveError && (
+                  <p className="challenge-save-error" role="alert">
+                    {saveError}
+                  </p>
                 )}
               </div>
             </div>
@@ -175,7 +153,6 @@ export function ChallengeModal({
                     onClick={() => {
                       setVerdict(null)
                       if (option.type === 'QUIZ') {
-                        setQuizIntroDone(false)
                         setQuizQuestion(randomQuizQuestion())
                       }
                       if (option.type === 'RUSH') setRushTask(randomRushTask())
@@ -202,21 +179,6 @@ export function ChallengeModal({
             </>
           )}
         </div>
-        {saveError && (
-          <footer ref={footerRef} className="challenge-footer" role="alert">
-            <p>{saveError}</p>
-            <button type="button" onClick={() => handleResolved('LOSS', pendingAnswer.current)}>
-              Ponów zapis wyniku
-            </button>
-          </footer>
-        )}
-        {verdict && (
-          <footer ref={footerRef} className={`challenge-footer challenge-footer--${verdict.toLowerCase()}`}>
-            <button type="button" onClick={() => onReturn(verdict)}>
-              Wróć do mapy
-            </button>
-          </footer>
-        )}
       </section>
     </div>
   )

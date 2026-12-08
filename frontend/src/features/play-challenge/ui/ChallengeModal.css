@@ -13,7 +13,9 @@
   position: relative;
   z-index: 1;
   width: min(690px, 100%);
-  max-height: calc(100dvh - 20px);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 40px);
   background: var(--color-surface);
   border: 2px solid var(--color-border);
   border-radius: 20px;
@@ -26,21 +28,19 @@
     height 0.42s cubic-bezier(0.2, 0.7, 0.25, 1);
 }
 .challenge-body {
-  max-height: calc(100dvh - 117px);
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
-}
-.challenge-body::-webkit-scrollbar {
-  display: none;
-}
-.challenge-modal:has(.challenge-footer) .challenge-body {
-  max-height: calc(100dvh - 205px);
+  scrollbar-width: thin;
 }
 .challenge-modal--stage {
   width: min(760px, 100%);
 }
+.challenge-modal--quiz {
+  width: min(900px, 100%);
+}
 .challenge-heading {
+  flex: none;
   min-height: 95px;
   display: flex;
   justify-content: space-between;
@@ -49,51 +49,10 @@
   padding: 21px 26px;
   border-bottom: 1.5px solid var(--color-border);
 }
-.challenge-modal--stage .challenge-heading {
-  justify-content: flex-start;
-}
-.challenge-active-icon {
-  width: 52px;
-  height: 52px;
-  display: grid;
-  place-items: center;
-  border: 1.5px solid var(--color-border);
-  border-radius: 12px;
-}
-.challenge-active-icon svg {
-  width: 34px;
-  height: 34px;
-}
 .challenge-heading h2 {
   margin: 0;
   font-size: clamp(24px, 3vw, 30px);
   letter-spacing: var(--letter-spacing-tight);
-}
-.challenge-category-stamp {
-  position: absolute;
-  z-index: 4;
-  top: 28px;
-  right: 82px;
-  max-width: calc(100% - 150px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 8px 16px 7px;
-  border: 3px double #7f334e;
-  color: #7f334e;
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-black);
-  letter-spacing: var(--letter-spacing-wide);
-  text-transform: uppercase;
-  transform-origin: center;
-  animation: category-intro 1.3s cubic-bezier(0.2, 0.75, 0.2, 1) both;
-}
-.challenge-title-placeholder {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
 }
 .challenge-close {
   width: 38px;
@@ -193,7 +152,13 @@
   background: var(--color-surface-alt);
 }
 .challenge-play-area--quiz {
-  padding: 22px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.challenge-modal--quiz .challenge-stage {
+  padding: 12px clamp(12px, 3vw, 24px) 16px;
 }
 .challenge-play-area--rush {
   padding: 22px;
@@ -216,37 +181,11 @@
 .challenge-back:hover {
   background: var(--color-interaction-soft);
 }
-.challenge-footer {
-  min-height: 88px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 15px 26px;
-  border-top: 1.5px solid var(--color-border);
-  background: var(--color-surface);
-  animation: challenge-content-in 0.28s ease-out both;
-}
-.challenge-footer--win,
-.challenge-footer--loss {
-  justify-content: flex-end;
-}
-.challenge-footer button {
-  min-height: 43px;
-  flex: none;
-  padding: 8px 20px;
-  border: 1.5px solid var(--color-border);
-  border-radius: 24px;
-  background: var(--color-accent);
-  color: var(--color-border);
-  font: inherit;
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-black);
-  box-shadow: 2px 3px 0 var(--color-border);
-  cursor: pointer;
-}
-.challenge-footer button:hover {
-  background: var(--color-accent-soft);
+.challenge-save-error {
+  margin: 10px 0 0;
+  color: var(--color-danger-text);
+  font-size: var(--font-size-sm);
+  text-align: center;
 }
 @keyframes challenge-shade-in {
   from {
@@ -285,31 +224,6 @@
     transform: translateY(0);
   }
 }
-@keyframes category-intro {
-  0% {
-    top: 50%;
-    right: 50%;
-    opacity: 0;
-    transform: translate(50%, -50%) scale(0.55) rotate(-3deg);
-  }
-  24% {
-    top: 50%;
-    right: 50%;
-    opacity: 1;
-    transform: translate(50%, -50%) scale(2.35) rotate(-1deg);
-  }
-  56% {
-    top: 50%;
-    right: 50%;
-    transform: translate(50%, -50%) scale(2.15) rotate(1deg);
-  }
-  100% {
-    top: 28px;
-    right: 82px;
-    opacity: 1;
-    transform: translate(0, 0) scale(1) rotate(-2deg);
-  }
-}
 @media (max-width: 600px) {
   .challenge-heading {
     padding: 17px 18px;
@@ -338,16 +252,12 @@
   .challenge-credit {
     padding-inline: 18px;
   }
-  .challenge-footer {
-    padding-inline: 18px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .challenge-overlay,
   .challenge-modal,
   .challenge-options,
-  .challenge-stage,
-  .challenge-category-stamp {
+  .challenge-stage {
     animation: none;
     transition: none;
   }

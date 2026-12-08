@@ -70,10 +70,12 @@ class GameState(BaseModel):
     gameId: uuid.UUID
     status: str
     hexCount: int
+    territoryTarget: int | None
     currentTeamId: uuid.UUID
     currentRound: int
     resurrectionPending: bool = False
     baseMoveUsed: bool
+    streakToBonus: int
     teams: list[TeamState]
     hexes: list[HexState]
 

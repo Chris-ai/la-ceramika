@@ -1,18 +1,21 @@
 import { Toast } from '@/shared/ui/toast'
-import { teamLabel } from '@/entities/team'
+import { TeamAvatar, teamLabel } from '@/entities/team'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Icon } from '@iconify/react/offline'
 import fireIcon from '@iconify-icons/heroicons/fire-solid'
+import moveIcon from '@iconify-icons/heroicons/bolt-solid'
 import resurrectionIcon from '@iconify-icons/game-icons/angel-wings'
 import turnArrowIcon from '@iconify-icons/heroicons/arrow-right'
 import type { ChallengeType } from '@/entities/challenge'
 import type { Game, Hex } from '@/entities/game'
+import { areAdjacent, hexKey } from '@/entities/hex'
 import {
   getPendingChallenge,
   ChallengeModal,
   resolveChallenge,
   spinRoulette,
+  startChallenge,
   type ChallengeData,
   type ChallengeAnswer,
 } from '@/features/play-challenge'
@@ -22,14 +25,12 @@ import { HexActionPanel } from '@/features/select-hex-action'
 import { DuelGameScreen } from '@/widgets/duel-screen'
 import { getBoardTurn } from '../model/getBoardTurn'
 import { PurgatoryPanel } from './PurgatoryPanel'
-import { ActionWheel } from './ActionWheel'
 import { HexMap } from './HexMap'
 import './GameBoard.css'
 
 export function GameBoard({ map, onGameUpdated }: { map: Game; onGameUpdated: (game: Game) => void }) {
   const [isMapEntering, setIsMapEntering] = useState(true)
   const [selectedHex, setSelectedHex] = useState<string | null>(null)
-  const [hexActionTarget, setHexActionTarget] = useState<{ hex: Hex; mode: 'NEUTRAL' | 'DUEL' } | null>(null)
   const [challengeTarget, setChallengeTarget] = useState<{
     hex: Hex
     mode: 'NEUTRAL' | 'DUEL'
@@ -62,6 +63,10 @@ export function GameBoard({ map, onGameUpdated }: { map: Game; onGameUpdated: (g
   const nextTurnMutation = useMutation({ mutationFn: nextPlayer })
   const duelMutation = useMutation({
     mutationFn: ({ gameId, hexId }: { gameId: string; hexId: string }) => createDuel(gameId, hexId),
+  })
+  const challengeMutation = useMutation({
+    mutationFn: ({ gameId, hexId, type }: { gameId: string; hexId: string; type: ChallengeType }) =>
+      startChallenge(gameId, hexId, type),
   })
   const resolveChallengeMutation = useMutation({
     mutationFn: ({
@@ -109,7 +114,34 @@ export function GameBoard({ map, onGameUpdated }: { map: Game; onGameUpdated: (g
       cancelled = true
     }
   }, [map.gameId])
-  const { activeTeam, actionCount } = getBoardTurn(map)
+  const { activeTeam, activeTeamIndex, actionCount } = getBoardTurn(map)
+  const busy =
+    isTurnChanging ||
+    duelMutation.isPending ||
+    challengeMutation.isPending ||
+    !!activeDuel ||
+    !!challengeTarget
+  const selected = map.hexes.find((hex) => hexKey(hex) === selectedHex)
+  const neutralTarget =
+    selected?.status === 'ACTIVE' &&
+    selected.ownerTeamIndex === null &&
+    actionCount > 0 &&
+    map.hexes.some((hex) => hex.ownerTeamIndex === activeTeamIndex && areAdjacent(hex, selected))
+      ? selected
+      : undefined
+  const streak = activeTeam.streak ?? 0
+  const streakTarget = map.streakToBonus ?? 3
+
+  function beginChallenge(type: ChallengeType) {
+    if (busy || !map.gameId || !neutralTarget?.id) return
+    setActionError(null)
+    void challengeMutation
+      .mutateAsync({ gameId: map.gameId, hexId: neutralTarget.id, type })
+      .then((data) => setChallengeTarget({ hex: neutralTarget, mode: 'NEUTRAL', type, data }))
+      .catch((error: unknown) =>
+        setActionError(error instanceof Error ? error.message : 'Nie udało się rozpocząć wyzwania.'),
+      )
+  }
 
   function requestNextTurn() {
     if (!map.baseMoveUsed) {
@@ -129,7 +161,6 @@ export function GameBoard({ map, onGameUpdated }: { map: Game; onGameUpdated: (g
     setIsTurnChanging(true)
     setActionError(null)
     setSelectedHex(null)
-    setHexActionTarget(null)
     window.setTimeout(() => {
       void nextTurnMutation
         .mutateAsync({ gameId: map.gameId!, currentTeamId: map.currentTeamId! })
@@ -142,16 +173,16 @@ export function GameBoard({ map, onGameUpdated }: { map: Game; onGameUpdated: (g
   }
 
   return (
-    <main className="board-screen">
+    <main className="board-screen board-screen--controls">
       <HexMap
         game={map}
         selectedHex={selectedHex}
         isEntering={isMapEntering}
         onSelect={(hex, mode) => {
-          setSelectedHex(`${hex.q},${hex.r}`)
+          if (busy) return
+          const key = hexKey(hex)
+          setSelectedHex((current) => (mode && !(mode === 'NEUTRAL' && current === key) ? key : null))
           if (mode === 'DUEL' && map.gameId && hex.id) {
-            if (duelMutation.isPending || activeDuel) return
-            setHexActionTarget(null)
             setActionError(null)
             void duelMutation
               .mutateAsync({ gameId: map.gameId, hexId: hex.id })
@@ -168,58 +199,104 @@ export function GameBoard({ map, onGameUpdated }: { map: Game; onGameUpdated: (g
           }
           if (mode === 'NEUTRAL') {
             setMapVerdict(null)
-            setHexActionTarget({ hex, mode })
-          } else setHexActionTarget(null)
+          }
         }}
       />
-      {hexActionTarget?.mode === 'NEUTRAL' && !challengeTarget && map.gameId && (
+      <aside className="board-controls" aria-label="Sterowanie turą">
         <HexActionPanel
-          gameId={map.gameId}
-          target={hexActionTarget}
-          onError={setActionError}
-          onChallenge={(type, data) => setChallengeTarget({ ...hexActionTarget, type, data })}
+          target={neutralTarget}
+          disabled={busy || !map.gameId}
+          pendingType={challengeMutation.isPending ? challengeMutation.variables?.type : undefined}
+          onChallenge={beginChallenge}
         />
-      )}
-      <div className="turn-status">
-        <div className="turn-streak" aria-label={`Seria zwycięstw: ${activeTeam.streak ?? 0}`}>
-          <Icon icon={fireIcon} className="turn-fire" aria-hidden="true" />
-          <strong>{activeTeam.streak ?? 0}</strong>
-        </div>
-        <div className="turn-actions" title="Jeden dostępny ruch z trzech miejsc">
-          <ActionWheel count={actionCount} />
-        </div>
-      </div>
-      <PurgatoryPanel key={map.currentTeamId} game={map} onGameUpdated={onGameUpdated}>
-        {({ canAttempt, busy, begin }) => (
-          <button
-            type="button"
-            className={`turn-end ${isTurnChanging ? 'turn-end--changing' : ''} ${canAttempt ? 'turn-end--resurrection' : ''}`}
-            style={{ backgroundColor: activeTeam.color }}
-            disabled={
-              isTurnChanging || busy || map.status === 'FINISHED' || !!challengeTarget || !!activeDuel
-            }
-            onClick={canAttempt ? begin : requestNextTurn}
-            title={
-              canAttempt
-                ? map.resurrectionPending
-                  ? 'Wznów próbę powrotu'
-                  : 'Próba powrotu'
-                : 'Następna drużyna'
-            }
-            aria-label={
-              canAttempt
-                ? `Próba powrotu: ${teamLabel(activeTeam)}`
-                : `Zakończ turę drużyny ${teamLabel(activeTeam)}`
-            }
+        <div className="board-controls__counter">
+          <h2>Dostępne ruchy</h2>
+          <div
+            className="board-controls__icons"
+            role="img"
+            aria-label={`${actionCount} z 3 dostępnych ruchów`}
           >
-            <Icon
-              key={canAttempt ? 'resurrection' : 'next'}
-              icon={canAttempt ? resurrectionIcon : turnArrowIcon}
-              aria-hidden="true"
-            />
-          </button>
-        )}
-      </PurgatoryPanel>
+            {[0, 1, 2].map((slot) => (
+              <Icon
+                key={slot}
+                icon={moveIcon}
+                aria-hidden="true"
+                style={{ color: slot < actionCount ? activeTeam.color : undefined }}
+              />
+            ))}
+          </div>
+        </div>
+        <div className="board-controls__counter">
+          <h2>Seria</h2>
+          <div
+            className="board-controls__icons"
+            role="img"
+            aria-label={`${streak} z ${streakTarget} zwycięstw w serii`}
+          >
+            {Array.from({ length: streakTarget <= 6 ? streakTarget : 1 }, (_, slot) => (
+              <Icon
+                key={slot}
+                icon={fireIcon}
+                aria-hidden="true"
+                style={{ color: slot < streak ? activeTeam.color : undefined }}
+              />
+            ))}
+            {streakTarget > 6 && (
+              <span aria-hidden="true">
+                {streak}/{streakTarget}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="board-controls__footer">
+          <div className="board-controls__order" role="list" aria-label="Kolejność tur">
+            {[...map.teams]
+              .sort((a, b) => a.turnOrder - b.turnOrder)
+              .map((team) => (
+                <span
+                  key={team.id ?? team.turnOrder}
+                  className="board-controls__team"
+                  role="listitem"
+                  aria-label={teamLabel(team)}
+                  aria-current={team === activeTeam ? 'step' : undefined}
+                  title={teamLabel(team)}
+                  style={{ backgroundColor: team.color }}
+                >
+                  <TeamAvatar
+                    slug={team.avatar.replace('game-icons:', '')}
+                    color="var(--color-border)"
+                    className="board-controls__team-avatar"
+                  />
+                </span>
+              ))}
+          </div>
+          <PurgatoryPanel key={map.currentTeamId} game={map} onGameUpdated={onGameUpdated}>
+            {({ canAttempt, busy: resurrectionBusy, begin }) => (
+              <button
+                type="button"
+                className="turn-end"
+                style={{ backgroundColor: activeTeam.color }}
+                disabled={busy || resurrectionBusy || map.status === 'FINISHED'}
+                onClick={canAttempt ? begin : requestNextTurn}
+                title={
+                  canAttempt
+                    ? map.resurrectionPending
+                      ? 'Wznów próbę powrotu'
+                      : 'Próba powrotu'
+                    : 'Następny gracz'
+                }
+                aria-label={
+                  canAttempt
+                    ? `${map.resurrectionPending ? 'Wznów próbę powrotu' : 'Próba powrotu'}: ${teamLabel(activeTeam)}`
+                    : `Następny gracz: zakończ turę drużyny ${teamLabel(activeTeam)}`
+                }
+              >
+                <Icon icon={canAttempt ? resurrectionIcon : turnArrowIcon} aria-hidden="true" />
+              </button>
+            )}
+          </PurgatoryPanel>
+        </div>
+      </aside>
       {turnEndModal && (
         <div className="turn-modal-overlay" role="presentation">
           <section
@@ -306,7 +383,7 @@ export function GameBoard({ map, onGameUpdated }: { map: Game; onGameUpdated: (g
           }}
           onReturn={(verdict) => {
             setChallengeTarget(null)
-            setHexActionTarget(null)
+            setSelectedHex(null)
             setMapVerdict(verdict)
           }}
         />
@@ -318,7 +395,6 @@ export function GameBoard({ map, onGameUpdated }: { map: Game; onGameUpdated: (g
           onReturn={() => {
             setDismissedDuelId(activeDuel.id)
             setActiveDuel(null)
-            setHexActionTarget(null)
             setSelectedHex(null)
           }}
         />

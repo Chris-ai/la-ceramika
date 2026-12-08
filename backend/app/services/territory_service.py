@@ -1,11 +1,8 @@
-from datetime import datetime, timezone
-from uuid import UUID
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Game, GameHex, GameTeam
-from app.services.game_service import neighbors
+from app.services.game_service import neighbors, update_territory_finish
 
 
 def capture_enemy_hex(session: Session, game: Game, target: GameHex, attacker: GameTeam, defender: GameTeam) -> int:
@@ -53,14 +50,6 @@ def capture_enemy_hex(session: Session, game: Game, target: GameHex, attacker: G
                     game_hex.owner_team_id = attacker.id
                     captured += 1
 
-    if game.win_condition == "ELIMINATION":
-        owners = set(session.scalars(select(GameHex.owner_team_id).where(
-            GameHex.game_id == game.id,
-            GameHex.status == "ACTIVE",
-            GameHex.owner_team_id.is_not(None),
-        )))
-        if len(owners) == 1:
-            game.status = "FINISHED"
-            game.finished_at = datetime.now(timezone.utc)
+    update_territory_finish(game)
     return captured
 

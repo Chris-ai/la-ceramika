@@ -10,7 +10,7 @@ from app.models import (
     MoreLess, QuizOption, QuizQuestion, RushTask, SessionContentUsage,
 )
 from app.services.content_service import deal_gamble, free_content, take_content
-from app.services.game_service import neighbors
+from app.services.game_service import neighbors, update_territory_finish
 from app.services.active_game_service import touch_game
 from app.services.game_statistics_service import record_move
 
@@ -128,6 +128,7 @@ def resolve_challenge(session: Session, game_id: UUID, hex_id: UUID, challenge_t
                 team.bonus_moves = min(2, team.bonus_moves + 1)
                 team.streak = 0
         session.execute(delete(HexChallenge).where(HexChallenge.hex_id == game_hex.id))
+        update_territory_finish(game)
     else:
         if not using_bonus_move:
             team.streak = 0

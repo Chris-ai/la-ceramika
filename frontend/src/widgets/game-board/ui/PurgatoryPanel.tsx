@@ -2,7 +2,6 @@ import { Toast } from '@/shared/ui/toast'
 import { useState, type ReactNode } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import type { Game } from '@/entities/game'
-import { TeamAvatar, teamLabel } from '@/entities/team'
 import {
   ChallengeModal,
   startResurrection,
@@ -10,7 +9,6 @@ import {
   spinRoulette,
   type ChallengeData,
 } from '@/features/play-challenge'
-import './PurgatoryPanel.css'
 
 export function PurgatoryPanel({
   game,
@@ -25,11 +23,9 @@ export function PurgatoryPanel({
   const [result, setResult] = useState<'WIN' | 'LOSS' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const start = useMutation({ mutationFn: startResurrection })
-  const teams = game.teams
-    .filter((team) => team.status === 'PURGATORY')
-    .sort((a, b) => a.turnOrder - b.turnOrder)
-  const current = teams.find((team) => team.id === game.currentTeamId)
-  const isTurn = current && game.status === 'ACTIVE'
+  const isTurn =
+    game.status === 'ACTIVE' &&
+    game.teams.some((team) => team.status === 'PURGATORY' && team.id === game.currentTeamId)
 
   async function begin() {
     if (!game.gameId || start.isPending) return
@@ -47,29 +43,8 @@ export function PurgatoryPanel({
 
   return (
     <>
-      {teams.length > 0 && (
-        <aside
-          className={`purgatory-panel ${isTurn ? 'purgatory-panel--current' : ''}`}
-          aria-label="Drużyny w czyśćcu"
-        >
-          <ul>
-            {teams.map((team) => (
-              <li
-                key={team.id}
-                className={isTurn && team.id === current.id ? 'purgatory-team--current' : ''}
-                aria-current={isTurn && team.id === current.id ? 'step' : undefined}
-                title={`${teamLabel(team)}${isTurn && team.id === current.id ? ' — teraz tura' : ''}`}
-              >
-                <span role="img" aria-label={teamLabel(team)}>
-                  <TeamAvatar slug={team.avatar.replace('game-icons:', '')} color={team.color} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </aside>
-      )}
       {children({
-        canAttempt: !!isTurn && !game.baseMoveUsed,
+        canAttempt: isTurn && !game.baseMoveUsed,
         busy: start.isPending || attempt !== null,
         begin: () => void begin(),
       })}

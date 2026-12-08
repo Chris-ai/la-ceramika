@@ -94,7 +94,7 @@
 }
 .rush-form {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr) 170px;
   gap: 9px;
 }
 .rush-form input {

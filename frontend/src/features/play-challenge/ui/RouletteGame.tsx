@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ChallengeAction, type ChallengeCompletion } from './ChallengeAction'
 
 const numbers = [
   0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22,
@@ -10,12 +11,14 @@ export function RouletteGame({
   onResolved,
   onSpin,
   onServerResolved,
+  completion,
 }: {
   onResolved: (result: 'WIN' | 'LOSS') => void
   onSpin?: (
     choice: 'RED' | 'BLACK',
   ) => Promise<{ number: number; color: 'RED' | 'BLACK' | 'GREEN'; result: 'WIN' | 'LOSS' }>
   onServerResolved?: (result: 'WIN' | 'LOSS') => void
+  completion: ChallengeCompletion
 }) {
   const [bet, setBet] = useState<'RED' | 'BLACK' | null>(null)
   const [number, setNumber] = useState<number | null>(null)
@@ -83,9 +86,13 @@ export function RouletteGame({
           Czarne
         </button>
       </div>
-      <button className="gamble-confirm" disabled={!bet || spinning || number !== null} onClick={spin}>
-        {spinning ? 'Kręcimy…' : error ? 'Ponów losowanie' : 'Zakręć'}
-      </button>
+      <ChallengeAction
+        className="gamble-confirm"
+        label={spinning ? 'Kręcimy…' : error ? 'Ponów losowanie' : number !== null ? 'Zapisuję…' : 'Zakręć'}
+        disabled={!bet || spinning || number !== null}
+        onClick={spin}
+        completion={completion}
+      />
       {error && <p role="alert">{error}</p>}
     </div>
   )

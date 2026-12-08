@@ -12,6 +12,7 @@ import {
   shadeColor,
 } from '@/entities/hex'
 import { getBoardTurn } from '../model/getBoardTurn'
+import { TerritoryRanking } from './TerritoryRanking'
 import './GameBoard.css'
 
 type HexMapProps = {
@@ -39,9 +40,10 @@ export function HexMap({ game, selectedHex, isEntering = false, canSelectHex, on
 
   return (
     <div
-      className="board-map"
+      className={game.territoryTarget ? 'board-map board-map--ranked' : 'board-map'}
       aria-label={`Spójna mapa z ${game.hexCount} heksami i bazami ${game.teams.map((team) => teamLabel(team)).join(', ')}`}
     >
+      {game.territoryTarget ? <TerritoryRanking game={game} target={game.territoryTarget} /> : null}
       <svg
         viewBox={`${bounds.left} ${bounds.top} ${bounds.right - bounds.left} ${bounds.bottom - bounds.top}`}
         xmlns="http://www.w3.org/2000/svg"
@@ -82,7 +84,7 @@ export function HexMap({ game, selectedHex, isEntering = false, canSelectHex, on
                     }
                   : undefined
               }
-              className={`board-tile ${hex.status === 'DESTROYED' ? 'board-tile--destroyed' : ''} ${isEntering ? 'board-tile--enter' : ''} ${isActiveBase ? 'board-tile--active' : ''} ${mode && select ? 'board-tile--available' : ''}`}
+              className={`board-tile ${hex.status === 'DESTROYED' ? 'board-tile--destroyed' : ''} ${isEntering ? 'board-tile--enter' : ''} ${isActiveBase ? 'board-tile--active' : ''}`}
               role={select ? 'button' : undefined}
               tabIndex={select ? 0 : undefined}
               aria-label={label}

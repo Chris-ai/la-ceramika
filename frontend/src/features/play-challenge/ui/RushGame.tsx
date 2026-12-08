@@ -2,14 +2,17 @@ import type { ChallengeAnswer } from '../api/challengeApi'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { type RushTask } from '../model/rushData'
 import { matchRushAnswer } from '../model/rushMatching'
+import { ChallengeAction, type ChallengeCompletion } from './ChallengeAction'
 import './RushGame.css'
 
 export function RushGame({
   task,
   onResolved,
+  completion,
 }: {
   task: RushTask
   onResolved: (result: 'WIN' | 'LOSS', answer?: ChallengeAnswer) => void
+  completion: ChallengeCompletion
 }) {
   const [input, setInput] = useState('')
   const [found, setFound] = useState<string[]>([])
@@ -38,7 +41,7 @@ export function RushGame({
 
   function submitAnswer(event: FormEvent) {
     event.preventDefault()
-    if (result || !input.trim()) return
+    if (result || timeLeft <= 0 || !input.trim()) return
     const match = matchRushAnswer(input, task.answers)
     if (!match || foundRef.current.includes(match.answer)) return
     const next = [...foundRef.current, match.answer]
@@ -84,6 +87,12 @@ export function RushGame({
           aria-label="Odpowiedź"
           autoComplete="off"
           enterKeyHint="done"
+        />
+        <ChallengeAction
+          type="submit"
+          label={result ? 'Zapisuję…' : 'Dodaj odpowiedź'}
+          disabled={!!result || timeLeft <= 0 || !input.trim()}
+          completion={completion}
         />
       </form>
     </div>

@@ -66,7 +66,7 @@ export function RulesPage() {
           zero przegrywają. Szansa wygranej wynosi 18/37.
         </li>
       </ul>
-      <p>GAMBLE losuje jedną z trzech ostatnich gier. Drużyna nie wybiera jej rodzaju.</p>
+      <p>Po wybraniu GAMBLE na polu pojawia się przypisana do niego ruletka albo MNIEJ / WIĘCEJ.</p>
       <h2>Pojedynek i przejęcia</h2>
       <p>
         Atak na sąsiednie pole przeciwnika rozpoczyna DUEL. Drużyny wybierają przedstawicieli ustnie. Zaczyna
@@ -91,6 +91,12 @@ export function RulesPage() {
         Próba powrotu losuje neutralne pole oraz jedno z jego dostępnych wyzwań. Wygrana tworzy tam nową bazę,
         porażka spala wyzwanie według zwykłych zasad. Próba zużywa całą turę; nie daje serii ani bonusów.
         Powracająca drużyna nie ma ochrony.
+      </p>
+      <h2>Zwycięstwo</h2>
+      <p>
+        Gra kończy się, gdy drużyna posiada wymaganą liczbę pól albo pozostaje jedyną drużyną na planszy.
+        Próg to początkowa liczba pól pomnożona przez 1,5 i podzielona przez początkową liczbę drużyn,
+        z zaokrągleniem w górę. Ranking pokazuje aktualny stan, a zniszczenie pola nie zmienia progu.
       </p>
       <h2>Kolejne partie i prowadzenie</h2>
       <p>

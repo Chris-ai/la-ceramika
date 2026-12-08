@@ -61,6 +61,19 @@ class TerritoryCaptureTest(unittest.TestCase):
         self.assertEqual(self.defender.status, "PURGATORY")
         self.assertEqual((self.defender.streak, self.defender.bonus_moves), (0, 0))
 
+    def test_territory_cut_can_win_with_defender_base_intact(self):
+        self.game.win_condition = "ELIMINATION"
+        self.game.round_limit = None
+        self.add_hex(1, -1, self.attacker, base=True)
+        defender_base = self.add_hex(0, 0, self.defender, base=True)
+        bridge = self.add_hex(1, 0, self.defender)
+        self.add_hex(2, 0, self.defender)
+
+        capture_enemy_hex(self.session, self.game, bridge, self.attacker, self.defender)
+
+        self.assertEqual(self.game.status, "FINISHED")
+        self.assertEqual(defender_base.owner_team_id, self.defender.id)
+
 
 if __name__ == "__main__":
     unittest.main()

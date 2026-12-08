@@ -9,7 +9,7 @@ from app.schemas import HexCorrection
 from app.services.active_game_service import touch_game
 from app.services.challenge_service import reset_challenges
 from app.services.duel_service import apply_duel_result, draw_duel
-from app.services.game_service import get_game
+from app.services.game_service import get_game, update_territory_finish
 
 
 def _context(session: Session, game_id: UUID, hex_id: UUID, *, lock: bool = False):
@@ -56,6 +56,8 @@ def correct_hex(session: Session, game_id: UUID, hex_id: UUID, request: HexCorre
             raise HTTPException(409, "Właściciel pola się zmienił. Wybierz pole ponownie.")
         target.owner_team_id = None
         reset_challenges(session, game, target)
+        if game.status == "FINISHED":
+            update_territory_finish(game)
         game.duel_correction = None
         touch_game(game)
     else:

@@ -184,7 +184,7 @@ export function GameSetupForm({ onSubmit, onCancel, extraAction }: GameSetupForm
               {submitted && (
                 <div className="config-preview" role="status">
                   Konfiguracja gotowa: {submitted.teams.length}{' '}
-                  {submitted.teams.length <= 4 ? 'drużyny' : 'drużyn'}, eliminacja, wskrzeszanie{' '}
+                  {submitted.teams.length <= 4 ? 'drużyny' : 'drużyn'}, wskrzeszanie{' '}
                   {submitted.resurrectionEnabled ? 'włączone' : 'wyłączone'}.
                 </div>
               )}

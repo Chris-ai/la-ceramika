@@ -99,6 +99,7 @@ class HexCorrectionTest(unittest.TestCase):
         self.assertEqual(self.attacker.captured_hexes, 0)
 
     def test_manual_end_saves_shared_places_and_counts_only_completed_duels(self):
+        self.session.add(GameHex(game_id=self.game.id, q=3, r=0))
         self.attacker.consecutive_wins = 3
         self.attacker.longest_win_streak = 3
         self.win(self.bridge)
@@ -124,6 +125,7 @@ class HexCorrectionTest(unittest.TestCase):
 
     def test_later_move_expires_duel_correction_but_allows_neutralizing_a_normal_hex(self):
         duel = self.win(self.bridge)
+        self.assertEqual(self.game.status, "FINISHED")
         self.session.expire_all()
         team_ids = [self.attacker.id, self.defender.id]
         self.assertEqual(hex_correction_options(self.session, self.game.id, self.bridge.id), {
@@ -143,5 +145,6 @@ class HexCorrectionTest(unittest.TestCase):
             ))
         self.assertIsNone(self.bridge.owner_team_id)
         self.assertEqual(self.bridge.status, "ACTIVE")
+        self.assertEqual(self.game.status, "ACTIVE")
         challenge_types = set(self.session.scalars(select(HexChallenge.type).where(HexChallenge.hex_id == self.bridge.id)))
         self.assertEqual(challenge_types, {"QUIZ", "RUSH", "GAMBLE"})

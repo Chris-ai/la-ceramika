@@ -1,0 +1,202 @@
+.territory-race {
+  --race-cell: clamp(12px, calc((100svh - 48px) / var(--race-rows)), 34px);
+  --race-marker: clamp(14px, var(--race-cell), 30px);
+  --race-overlap: calc(var(--race-marker) * 0.3);
+  --race-spread: calc(var(--race-marker) + 1px);
+  --race-hex: calc(var(--race-cell) * 1.15);
+  --race-gap: 9px;
+  --race-zigzag: calc(var(--race-hex) / 2);
+  position: absolute;
+  z-index: 2;
+  inset: 0 auto auto -12px;
+  width: calc(
+    var(--race-hex) + var(--race-zigzag) + var(--race-gap) + var(--race-teams) * var(--race-spread)
+  );
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.territory-race__levels li {
+  height: var(--race-cell);
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+}
+.territory-race__levels {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.territory-race__levels li {
+  --indent: 0;
+  position: relative;
+}
+.territory-race__levels li:nth-child(odd) {
+  --indent: 1;
+}
+.territory-race__hex {
+  pointer-events: auto;
+  position: relative;
+  margin-left: calc(var(--indent) * var(--race-zigzag));
+  display: grid;
+  place-items: center;
+  width: var(--race-hex);
+  height: calc(var(--race-cell) * 4 / 3);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  flex: none;
+  background: var(--color-border);
+  font-size: clamp(9px, calc(var(--race-cell) * 0.55), 13px);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+}
+.territory-race__hex::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  clip-path: inherit;
+  background: var(--color-surface);
+}
+.territory-race__hex > * {
+  position: relative;
+}
+.territory-race__hex svg {
+  width: 63%;
+  height: 63%;
+  color: var(--color-border);
+}
+.territory-race__levels li:first-child .territory-race__hex::before {
+  background: var(--color-accent);
+}
+.territory-race__levels li:last-child .territory-race__hex::before {
+  background: #d7edff;
+}
+.territory-race__stack {
+  pointer-events: auto;
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--race-hex) + var(--race-gap) + var(--indent) * var(--race-zigzag));
+  height: var(--race-cell);
+  width: calc(
+    var(--race-marker) + (var(--stack-size) - 1) *
+      (var(--race-overlap) + var(--expanded) * (var(--race-spread) - var(--race-overlap)))
+  );
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.territory-race__stack:focus-visible {
+  outline: 2px solid var(--color-border);
+  border-radius: 6px;
+}
+.territory-race__markers {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+.territory-race__marker {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  top: calc((var(--row) + 0.5) * var(--race-cell));
+  left: calc(var(--race-hex) + var(--race-gap) + var(--indent) * var(--race-zigzag));
+  transform: translate(
+    calc(
+      var(--offset) * (var(--race-overlap) + var(--expanded) * (var(--race-spread) - var(--race-overlap)))
+    ),
+    -50%
+  );
+  width: var(--race-marker);
+  height: var(--race-marker);
+  border: 1px solid var(--color-border);
+  border-radius: 28%;
+  box-shadow: 2px 2px 0 var(--color-border);
+  transition:
+    top 340ms ease,
+    left 340ms ease,
+    transform 220ms ease;
+}
+.territory-race__marker[data-current] {
+  outline: 1.5px solid var(--color-border);
+  outline-offset: 1px;
+}
+.territory-race__marker[data-lead]::after {
+  content: '';
+  position: absolute;
+  right: 100%;
+  width: var(--race-gap);
+  height: 8px;
+  background: var(--color-border);
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+.territory-race__avatar {
+  width: 72%;
+  height: 72%;
+  mask-size: contain;
+  mask-position: center;
+  mask-repeat: no-repeat;
+}
+@media (max-width: 700px) {
+  .territory-race {
+    --race-cell: min(32px, calc((100vw - 32px) / var(--race-rows)));
+    --race-marker: clamp(12px, var(--race-cell), 22px);
+    --race-gap: 3px;
+    position: relative;
+    inset: auto;
+    place-self: start;
+    margin-inline: 4px;
+    width: calc(var(--race-rows) * var(--race-cell));
+    padding-bottom: calc(var(--race-gap) + var(--race-marker));
+  }
+  .territory-race__levels {
+    display: flex;
+    flex-direction: row-reverse;
+  }
+  .territory-race__levels li {
+    flex: 0 0 var(--race-cell);
+    height: calc(var(--race-hex) + var(--race-zigzag));
+    align-items: flex-start;
+    justify-content: center;
+  }
+  .territory-race__hex {
+    margin-left: 0;
+    margin-top: calc(var(--indent) * var(--race-zigzag));
+    width: calc(var(--race-cell) * 4 / 3);
+    height: var(--race-hex);
+    font-size: clamp(8px, calc(var(--race-cell) * 0.55), 13px);
+    clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+  }
+  .territory-race__marker {
+    left: auto;
+    right: calc((var(--row) + 0.5) * var(--race-cell));
+    top: calc(var(--race-hex) + var(--race-gap) + var(--indent) * var(--race-zigzag));
+    transform: translateX(
+      calc(
+        50% + var(--direction) * var(--offset) *
+          (var(--race-overlap) + var(--expanded) * (var(--race-spread) - var(--race-overlap)))
+      )
+    );
+    transition:
+      right 340ms ease,
+      top 340ms ease,
+      transform 220ms ease;
+  }
+  .territory-race__marker[data-lead]::after {
+    inset: auto auto 100%;
+    width: 7px;
+    height: var(--race-gap);
+    clip-path: polygon(0 100%, 50% 0, 100% 100%);
+  }
+  .territory-race__stack {
+    left: 50%;
+    top: calc(var(--race-hex) + var(--race-gap) + var(--indent) * var(--race-zigzag));
+    height: var(--race-marker);
+    width: max(var(--race-cell), 18px);
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .territory-race__marker {
+    transition: none;
+  }
+}

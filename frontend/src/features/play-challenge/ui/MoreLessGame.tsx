@@ -1,15 +1,18 @@
 import type { ChallengeAnswer } from '../api/challengeApi'
 import { useEffect, useState } from 'react'
 import { randomMoreLess } from '../model/gambleData'
+import { ChallengeAction, type ChallengeCompletion } from './ChallengeAction'
 
 const TIME_SECONDS = 60
 
 export function MoreLessGame({
   onResolved,
   initialQuestion,
+  completion,
 }: {
   onResolved: (result: 'WIN' | 'LOSS', answer?: ChallengeAnswer) => void
   initialQuestion?: ReturnType<typeof randomMoreLess>
+  completion: ChallengeCompletion
 }) {
   const [question] = useState(() => initialQuestion ?? randomMoreLess())
   const [choice, setChoice] = useState<'MORE' | 'LESS' | null>(null)
@@ -83,14 +86,13 @@ export function MoreLessGame({
           Więcej
         </button>
       </div>
-      <button
-        type="button"
+      <ChallengeAction
         className="gamble-confirm"
+        label={revealed ? 'Zapisuję…' : 'Zatwierdź odpowiedź'}
         disabled={choice === null || revealed}
         onClick={() => setRevealed(true)}
-      >
-        Zatwierdź odpowiedź
-      </button>
+        completion={completion}
+      />
     </div>
   )
 }
