@@ -186,6 +186,42 @@ class SubmissionTest(unittest.TestCase):
         self.assertEqual(start_duel(self.session, self.game.id, duel_id).id, duel_id)
         self.assertFalse(self.game.base_move_used)
 
+    def test_duel_draw_tries_unused_categories_before_repeating_a_played_one(self):
+        self.session.execute(update(Category).values(active=False))
+        played = Category(name=f"Played {self.game.id}")
+        unused = Category(name=f"Unused {self.game.id}")
+        empty = Category(name=f"Empty {self.game.id}")
+        self.session.add_all([played, unused, empty])
+        self.session.flush()
+        self.session.add_all([
+            DuelCategory(category_id=played.id, type="LIST"),
+            DuelCategory(category_id=unused.id, type="IDENTIFY"),
+            DuelCategory(category_id=empty.id, type="IDENTIFY"),
+        ])
+        for _ in range(2):
+            self.session.add(Duel(
+                game_id=self.game.id, target_hex_id=self.enemy.id,
+                attacker_team_id=self.teams[0].id, defender_team_id=self.teams[1].id,
+                category_id=played.id, type="LIST", status="FINISHED",
+            ))
+        content = Content(type="DUEL")
+        self.session.add(content)
+        self.session.flush()
+        self.session.add(DuelItem(
+            content_id=content.id, duel_category_id=unused.id, prompt_type="TEXT",
+            prompt="Stolica Polski", answer="Warszawa",
+        ))
+
+        with patch("app.services.duel_service.random.random", return_value=0.9):
+            duel = create_duel(self.session, self.game.id, self.enemy.id)
+            self.assertEqual(duel.category_id, unused.id)
+            self.assertEqual(duel.content_id, content.id)
+            duel.status = "CANCELLED"
+            self.session.flush()
+
+            next_duel = create_duel(self.session, self.game.id, self.enemy.id)
+            self.assertEqual(next_duel.category_id, played.id)
+
     def test_proxy_image_changes_with_prompt_and_old_url_keeps_its_image(self):
         from app.services.duel_service import duel_prompt_image
         from app.routers.games import get_duel_prompt_image

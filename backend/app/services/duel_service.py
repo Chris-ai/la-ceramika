@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.services.active_game_service import touch_game
@@ -145,42 +145,38 @@ def draw_duel(
     )
     if exclude_category_id is not None:
         categories = categories.where(DuelCategory.category_id != exclude_category_id)
-    list_categories = list(session.execute(
-        categories.where(DuelCategory.type == "LIST")
-    ))
-    identify_categories = list(session.execute(
-        categories.where(DuelCategory.type == "IDENTIFY")
-    ))
-    if not list_categories and not identify_categories:
+    candidates = list(session.execute(categories.where(DuelCategory.type.in_(("LIST", "IDENTIFY")))))
+    if not candidates:
         raise HTTPException(409, "Brak aktywnej kategorii dla pojedynku.")
-    prefer_identify = bool(identify_categories) and (not list_categories or random.random() < 0.25)
-    candidates = identify_categories.copy()
+
+    counts = dict(session.execute(
+        select(Duel.category_id, func.count()).where(
+            Duel.game_id == game.id,
+            or_(Duel.started_at.is_not(None), Duel.status == "FINISHED"),
+        ).group_by(Duel.category_id)
+    ).tuples().all())
+    # Keep the existing type preference only when categories have equal usage.
+    preferred_type = "IDENTIFY" if random.random() < 0.25 else "LIST"
     random.shuffle(candidates)
-    duel = None
-    if prefer_identify:
-        for duel_category, category in candidates:
-            candidate = Duel(
-                game_id=game.id,
-                target_hex_id=target.id,
-                attacker_team_id=attacker.id,
-                defender_team_id=defender.id,
-                category_id=duel_category.category_id,
-                type="IDENTIFY",
-                status="INTRO",
-            )
-            if _assign_working_item(session, candidate, category.name):
-                duel = candidate
-                break
-    if duel is None:
-        if not list_categories:
-            raise HTTPException(409, "Żadne źródło obrazów DUEL nie zwróciło poprawnego elementu.")
-        duel_category, _ = random.choice(list_categories)
-        duel = Duel(game_id=game.id, target_hex_id=target.id, attacker_team_id=attacker.id,
-                    defender_team_id=defender.id, category_id=duel_category.category_id,
-                    type="LIST", status="INTRO")
-    duel.target_was_base = target.is_base
-    session.add(duel)
-    return duel
+    candidates.sort(key=lambda pair: (
+        counts.get(pair[0].category_id, 0), pair[0].type != preferred_type,
+    ))
+
+    for duel_category, category in candidates:
+        duel = Duel(
+            game_id=game.id,
+            target_hex_id=target.id,
+            target_was_base=target.is_base,
+            attacker_team_id=attacker.id,
+            defender_team_id=defender.id,
+            category_id=duel_category.category_id,
+            type=duel_category.type,
+            status="INTRO",
+        )
+        if duel.type == "LIST" or _assign_working_item(session, duel, category.name):
+            session.add(duel)
+            return duel
+    raise HTTPException(409, "Brak dostępnych haseł w aktywnych kategoriach DUEL.")
 
 
 def next_duel_prompt(session: Session, game_id: UUID, duel_id: UUID, previous_content_id: UUID | None = None) -> Duel:
