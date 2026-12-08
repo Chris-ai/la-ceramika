@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.models import (
-    AllIn, AllInOption, Category, Content, Duel, DuelCategory, DuelItem, DuelItemUsage, MoreLess,
+    Category, Content, Duel, DuelCategory, DuelItem, DuelItemUsage, MoreLess,
     QuizOption, QuizQuestion, RushTask,
 )
 
@@ -113,7 +113,7 @@ def seed_database(session: Session) -> dict[str, int]:
             session.flush()
         return categories[name]
 
-    counts = {"quiz": 0, "rush": 0, "all_in": 0, "more_less": 0, "duel_categories": 0}
+    counts = {"quiz": 0, "rush": 0, "more_less": 0, "duel_categories": 0}
 
     for item in load("la_ceramica_quiz_seed_final.json")["questions"]:
         content = Content(type="QUIZ", active=True)
@@ -137,17 +137,6 @@ def seed_database(session: Session) -> dict[str, int]:
         session.flush()
         session.add(RushTask(content_id=content.id, prompt=item["prompt"], required_count=item["required_count"], time_limit=item["time_limit"], answers=item["answers"]))
         counts["rush"] += 1
-
-    for item in load("la_ceramica_all_in_seed_final.json")["questions"]:
-        content = Content(type="ALL_IN", active=True)
-        session.add(content)
-        session.flush()
-        record = AllIn(content_id=content.id, category_id=category(item["category"]).id, question=item["question"])
-        session.add(record)
-        session.flush()
-        for option in item["options"]:
-            session.add(AllInOption(all_in_id=content.id, text=option["text"], is_correct=option["is_correct"]))
-        counts["all_in"] += 1
 
     more_less_data = load("la_ceramica_more_less_seed_final.json")
     inactive = set(more_less_data.get("inactive_until_verified", []))

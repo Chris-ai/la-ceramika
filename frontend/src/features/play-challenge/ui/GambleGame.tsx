@@ -1,7 +1,6 @@
 import type { ChallengeAnswer } from '../api/challengeApi'
 import { useState } from 'react'
-import { randomAllIn, randomGambleType, randomMoreLess } from '../model/gambleData'
-import { AllInGame } from './AllInGame'
+import { randomGambleType, randomMoreLess } from '../model/gambleData'
 import { MoreLessGame } from './MoreLessGame'
 import { RouletteGame } from './RouletteGame'
 import './GambleGame.css'
@@ -10,7 +9,7 @@ type GambleResult = 'WIN' | 'LOSS'
 
 type GambleGameProps = {
   onResolved: (result: GambleResult, answer?: ChallengeAnswer) => void
-  gambleType?: 'ALL_IN' | 'MORE_LESS' | 'ROULETTE' | null
+  gambleType?: 'MORE_LESS' | 'ROULETTE' | null
   payload?: unknown
   onRouletteSpin?: (choice: 'RED' | 'BLACK') => Promise<{
     number: number
@@ -27,9 +26,6 @@ export function GambleGame(props: GambleGameProps) {
     return (
       <MoreLessGame onResolved={onResolved} initialQuestion={payload as ReturnType<typeof randomMoreLess>} />
     )
-  }
-  if (type === 'ALL_IN') {
-    return <AllInGame onResolved={onResolved} initialQuestion={payload as ReturnType<typeof randomAllIn>} />
   }
   return (
     <RouletteGame onResolved={onResolved} onSpin={onRouletteSpin} onServerResolved={onRouletteResolved} />

@@ -58,10 +58,6 @@ export function RulesPage() {
           odpowiedź nie liczy się ponownie. Błędne próby nie mają kary.
         </li>
         <li>
-          <strong>ALL IN:</strong> rozdziel całe 100 na cztery odpowiedzi. Wygrywasz, jeśli co najmniej 50
-          trafi na poprawną odpowiedź.
-        </li>
-        <li>
           <strong>MNIEJ / WIĘCEJ:</strong> zdecyduj, czy prawdziwa wartość jest mniejsza, czy większa od
           podanej.
         </li>
@@ -98,7 +94,7 @@ export function RulesPage() {
       </p>
       <h2>Kolejne partie i prowadzenie</h2>
       <p>
-        Zaznacz „Kolejna partia tego samego wieczoru”, aby nie powtarzać pokazanych treści QUIZ, RUSH, ALL IN
+        Zaznacz „Kolejna partia tego samego wieczoru”, aby nie powtarzać pokazanych treści QUIZ, RUSH
         i MNIEJ / WIĘCEJ. Nowy wieczór resetuje tę pulę. Dokładne hasło DUEL nie powtarza się w jednej partii,
         ale jego kategoria może wracać.
       </p>

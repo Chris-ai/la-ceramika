@@ -101,7 +101,6 @@ class ChallengeResult(BaseModel):
     challengeId: uuid.UUID
     choice: str | None = Field(default=None, max_length=2000)
     answers: list[str] = Field(default_factory=list, max_length=200)
-    stakes: list[int] = Field(default_factory=list, max_length=4)
     timedOut: bool = False
 
 

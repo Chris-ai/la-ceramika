@@ -36,3 +36,9 @@ def take_content(session: Session, pool: list[UUID], kind: str) -> UUID:
         pool.remove(content_id)
         return content_id
     return pool.pop()
+
+
+def deal_gamble(more_less_pool: list[UUID]) -> tuple[str, UUID | None]:
+    if more_less_pool and random.choice(("MORE_LESS", "ROULETTE")) == "MORE_LESS":
+        return "MORE_LESS", more_less_pool.pop()
+    return "ROULETTE", None

@@ -1,6 +1,5 @@
 import unittest
 
-from fastapi import HTTPException
 from pydantic import ValidationError
 from uuid import uuid4
 
@@ -24,14 +23,6 @@ class AnswersTest(unittest.TestCase):
         for answers in (["1", "2"], ["1", "1", "3", "4"], ["2", "1", "3", "4"]):
             self.assertFalse(evaluate_answer("QUIZ", quiz, {"answers": answers}))
             self.assertFalse(evaluate_answer("QUIZ", quiz, {"answers": answers, "timedOut": True}))
-
-    def test_all_in_validates_capital_and_threshold(self):
-        task = {"options": [{"is_correct": i == 0} for i in range(4)]}
-        self.assertTrue(evaluate_answer("ALL_IN", task, {"stakes": [50, 50, 0, 0]}))
-        self.assertFalse(evaluate_answer("ALL_IN", task, {"stakes": [25, 25, 25, 25]}))
-        for stakes in ([100, 100, 0, 0], [-1, 101, 0, 0], [100], [50.0, 50, 0, 0]):
-            with self.assertRaises(HTTPException):
-                evaluate_answer("ALL_IN", task, {"stakes": stakes})
 
     def test_rush_uses_aliases_without_counting_duplicates(self):
         task = {"required_count": 2, "answers": [

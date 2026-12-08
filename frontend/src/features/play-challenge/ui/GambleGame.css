@@ -1,13 +1,11 @@
 .more-less,
-.all-in,
 .roulette-game {
   display: grid;
   justify-items: center;
   gap: 18px;
   width: 100%;
 }
-.more-less h3,
-.all-in h3 {
+.more-less h3 {
   margin: 0;
   text-align: center;
   font-size: clamp(20px, 3vw, 27px);
@@ -152,85 +150,6 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
-.all-in-bank {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-}
-.all-in-bank strong {
-  font-size: 31px;
-}
-.all-in-bank span {
-  font-size: var(--font-size-xs);
-  color: var(--color-muted);
-}
-.all-in-options {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  width: 100%;
-}
-.all-in-option {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 8px;
-  min-height: 245px;
-  padding: 12px 8px;
-  border: 1.5px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-white);
-}
-.all-in-option > strong {
-  min-height: 42px;
-  font-size: var(--font-size-xs);
-  text-align: center;
-}
-.token-capsule {
-  width: 48px;
-  height: 92px;
-  display: flex;
-  align-items: end;
-  overflow: hidden;
-  border: 1.5px solid var(--color-border);
-  border-radius: 24px;
-  background: #eeeae7;
-}
-.token-capsule span {
-  width: 100%;
-  background: linear-gradient(var(--color-accent-soft), #f4b942);
-  transition: height 0.3s ease;
-}
-.all-in-option > b {
-  font-size: 15px;
-}
-.stake-buttons {
-  display: flex;
-  gap: 6px;
-}
-.stake-buttons button {
-  width: 31px;
-  height: 31px;
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-  background: var(--color-white);
-  font-size: var(--font-size-xl);
-  cursor: pointer;
-}
-.stake-buttons button:disabled {
-  opacity: 0.35;
-}
-.all-in-option.is-correct {
-  background: #c8f1df;
-  border-color: #267653;
-}
-.all-in-option.is-draining {
-  opacity: 0.48;
-}
-.all-in-option.is-draining .token-capsule span {
-  height: 0 !important;
-  transition: height 1s ease-in;
-}
 .roulette-game {
   grid-template-columns: 1fr 220px;
   align-items: center;
@@ -324,9 +243,6 @@
   }
 }
 @media (max-width: 650px) {
-  .all-in-options {
-    grid-template-columns: repeat(2, 1fr);
-  }
   .roulette-game {
     grid-template-columns: 1fr;
   }

@@ -51,22 +51,6 @@ class RushTask(Base):
     answers: Mapped[list[dict]] = mapped_column(JSONB)
 
 
-class AllIn(Base):
-    __tablename__ = "all_in"
-    content_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("content.id", ondelete="CASCADE"), primary_key=True)
-    category_id: Mapped[int] = mapped_column(ForeignKey("category.id"))
-    question: Mapped[str] = mapped_column(Text)
-    options: Mapped[list["AllInOption"]] = relationship(cascade="all, delete-orphan")
-
-
-class AllInOption(Base):
-    __tablename__ = "all_in_option"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    all_in_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("all_in.content_id", ondelete="CASCADE"), index=True)
-    text: Mapped[str] = mapped_column(Text)
-    is_correct: Mapped[bool] = mapped_column(Boolean)
-
-
 class MoreLess(Base):
     __tablename__ = "more_less"
     content_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("content.id", ondelete="CASCADE"), primary_key=True)

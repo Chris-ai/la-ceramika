@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.models import Duel, Game, GameHex, GameTeam, HexChallenge, PlaySession
 from app.schemas import GameCreate
 from app.services.active_game_service import prepare_new_game, touch_game
-from app.services.content_service import free_content, take_content
+from app.services.content_service import deal_gamble, free_content, take_content
 
 DIRECTIONS = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, -1), (-1, 1))
 
@@ -150,7 +150,6 @@ def create_game(session: Session, setup: GameCreate) -> Game:
     base_owner = {point: teams[index] for index, point in enumerate(bases)}
     quiz_pool = free_content(session, play_session.id, "QUIZ")
     rush_pool = free_content(session, play_session.id, "RUSH")
-    all_in_pool = free_content(session, play_session.id, "ALL_IN")
     more_less_pool = free_content(session, play_session.id, "MORE_LESS")
 
     for point in coordinates:
@@ -162,10 +161,7 @@ def create_game(session: Session, setup: GameCreate) -> Game:
             continue
         session.add(HexChallenge(hex_id=game_hex.id, type="QUIZ", status="AVAILABLE", content_id=take_content(session, quiz_pool, "QUIZ")))
         session.add(HexChallenge(hex_id=game_hex.id, type="RUSH", status="AVAILABLE", content_id=take_content(session, rush_pool, "RUSH")))
-        gamble_type = random.choice(("ALL_IN", "MORE_LESS", "ROULETTE"))
-        if gamble_type == "ALL_IN" and not all_in_pool or gamble_type == "MORE_LESS" and not more_less_pool:
-            gamble_type = "ROULETTE"
-        gamble_content = all_in_pool.pop() if gamble_type == "ALL_IN" else more_less_pool.pop() if gamble_type == "MORE_LESS" else None
+        gamble_type, gamble_content = deal_gamble(more_less_pool)
         session.add(HexChallenge(hex_id=game_hex.id, type="GAMBLE", status="AVAILABLE", content_id=gamble_content, gamble_type=gamble_type))
     session.commit()
     return get_game(session, game.id)

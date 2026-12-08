@@ -6,9 +6,10 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.models import (
-    AllIn, AllInOption, Category, Content, Duel, Game, GameHex, GameTeam, HexChallenge,
+    Category, Duel, Game, GameHex, GameTeam, HexChallenge,
     MoreLess, QuizOption, QuizQuestion, RushTask, SessionContentUsage,
 )
+from app.services.content_service import deal_gamble, free_content, take_content
 from app.services.game_service import neighbors
 from app.services.active_game_service import touch_game
 from app.services.game_statistics_service import record_move
@@ -67,11 +68,6 @@ def challenge_payload(session: Session, challenge: HexChallenge) -> dict:
     elif challenge.type == "RUSH":
         task = session.get(RushTask, challenge.content_id)
         payload = {"prompt": task.prompt, "required_count": task.required_count, "time_limit": task.time_limit, "answers": task.answers}
-    elif challenge.gamble_type == "ALL_IN":
-        item = session.get(AllIn, challenge.content_id)
-        category = session.get(Category, item.category_id)
-        options = list(session.scalars(select(AllInOption).where(AllInOption.all_in_id == item.content_id).order_by(AllInOption.id)))
-        payload = {"category": category.name, "question": item.question, "options": [{"text": option.text, "is_correct": option.is_correct} for option in options]}
     elif challenge.gamble_type == "MORE_LESS":
         item = session.get(MoreLess, challenge.content_id)
         payload = {"question": item.question, "reference_value": float(item.reference_value), "correct_value": float(item.correct_value), "unit": item.unit, "correct_side": "MORE" if item.correct_value > item.reference_value else "LESS"}
@@ -95,7 +91,6 @@ def connected_without(hexes: list[GameHex], removed: GameHex) -> bool:
 
 
 def fresh_content(session: Session, game: Game, content_type: str) -> UUID:
-    from app.services.content_service import free_content, take_content
     return take_content(session, free_content(session, game.play_session_id, content_type), content_type)
 
 
@@ -105,8 +100,7 @@ def reset_challenges(session: Session, game: Game, game_hex: GameHex) -> None:
     session.flush()
     session.add(HexChallenge(hex_id=game_hex.id, type="QUIZ", status="AVAILABLE", content_id=fresh_content(session, game, "QUIZ")))
     session.add(HexChallenge(hex_id=game_hex.id, type="RUSH", status="AVAILABLE", content_id=fresh_content(session, game, "RUSH")))
-    gamble_type = random.choice(("ALL_IN", "MORE_LESS", "ROULETTE"))
-    content_id = fresh_content(session, game, gamble_type) if gamble_type != "ROULETTE" else None
+    gamble_type, content_id = deal_gamble(free_content(session, game.play_session_id, "MORE_LESS"))
     session.add(HexChallenge(hex_id=game_hex.id, type="GAMBLE", status="AVAILABLE", content_id=content_id, gamble_type=gamble_type))
 
 

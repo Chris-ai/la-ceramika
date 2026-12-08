@@ -3,20 +3,19 @@ import type { Game } from '@/entities/game'
 import type { ChallengeType } from '@/entities/challenge'
 import type { QuizQuestion } from '../model/quizData'
 import type { RushTask } from '../model/rushData'
-import type { AllInQuestion, MoreLessQuestion } from '../model/gambleData'
+import type { MoreLessQuestion } from '../model/gambleData'
 
 export type ChallengeAnswer = {
   choice?: string | null
   answers?: string[]
-  stakes?: number[]
   timedOut?: boolean
 }
 
 export type ChallengeData = {
   challengeId: string
   type: ChallengeType
-  gambleType: 'ALL_IN' | 'MORE_LESS' | 'ROULETTE' | null
-  payload: QuizQuestion | RushTask | AllInQuestion | MoreLessQuestion | null
+  gambleType: 'MORE_LESS' | 'ROULETTE' | null
+  payload: QuizQuestion | RushTask | MoreLessQuestion | null
 }
 
 export const startChallenge = (gameId: string, hexId: string, type: ChallengeType) =>
