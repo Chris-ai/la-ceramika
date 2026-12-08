@@ -1,0 +1,20 @@
+.host-finish-game {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 4;
+  max-width: min(320px, calc(100vw - 32px));
+}
+.host-finish-game .button {
+  min-width: 0;
+  height: 44px;
+  padding-inline: 14px;
+  font-size: var(--font-size-md);
+}
+.host-finish-game p {
+  margin: 0 0 8px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-soft);
+  color: var(--color-danger-text);
+}

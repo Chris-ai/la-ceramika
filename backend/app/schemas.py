@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import UUID4, BaseModel, Field, model_validator
 
 
 class TeamCreate(BaseModel):
@@ -12,6 +12,7 @@ class TeamCreate(BaseModel):
 
 
 class GameCreate(BaseModel):
+    gameId: UUID4 | None = None
     continueSession: bool = False
     replaceActiveGameId: uuid.UUID | None = None
     teams: list[TeamCreate] = Field(min_length=2, max_length=6)
@@ -54,8 +55,18 @@ class HexState(BaseModel):
     availableChallenges: list[str]
 
 
+class FinalTeamStatistics(BaseModel):
+    teamId: uuid.UUID
+    place: int
+    ownedHexes: int
+    duelWins: int
+    capturedHexes: int
+    longestStreak: int
+
+
 class GameState(BaseModel):
     winnerTeamId: uuid.UUID | None = None
+    finalStatistics: list[FinalTeamStatistics] | None = None
     gameId: uuid.UUID
     status: str
     hexCount: int
@@ -101,6 +112,13 @@ class RouletteBet(BaseModel):
 
 class DuelFinish(BaseModel):
     winnerTeamId: uuid.UUID
+
+
+class HexCorrection(BaseModel):
+    action: Literal["NEUTRALIZE", "REMATCH", "AWARD"]
+    ownerTeamId: uuid.UUID | None = None
+    duelId: uuid.UUID | None = None
+    winnerTeamId: uuid.UUID | None = None
 
 
 class NextPlayer(BaseModel):

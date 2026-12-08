@@ -3,6 +3,7 @@ import random
 from datetime import datetime, timezone
 from uuid import UUID
 
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -91,11 +92,12 @@ def serialize_game(game: Game) -> dict:
             scores[tile.owner_team_id] += 1
     highest = max(scores.values(), default=0)
     leaders = [team_id for team_id, score in scores.items() if score == highest and score > 0]
-    winner_id = leaders[0] if game.status == "FINISHED" and len(leaders) == 1 else None
+    winner_id = leaders[0] if game.status == "FINISHED" and game.final_statistics is None and len(leaders) == 1 else None
     return {
         "gameId": game.id,
         "status": game.status,
         "winnerTeamId": winner_id,
+        "finalStatistics": game.final_statistics,
         "hexCount": len(game.hexes),
         "currentTeamId": game.current_team_id,
         "currentRound": game.current_round,
@@ -108,12 +110,15 @@ def serialize_game(game: Game) -> dict:
 
 def create_game(session: Session, setup: GameCreate) -> Game:
     prepare_new_game(session, setup.replaceActiveGameId)
+    if setup.gameId is not None and session.get(Game, setup.gameId) is not None:
+        raise HTTPException(409, "Identyfikator gry jest już zajęty.")
     play_session = session.scalar(select(PlaySession).where(PlaySession.finished_at.is_(None)).order_by(PlaySession.created_at.desc()).limit(1).with_for_update()) if setup.continueSession else None
     if play_session is None:
         for previous in session.scalars(select(PlaySession).where(PlaySession.finished_at.is_(None))):
             previous.finished_at = datetime.now(timezone.utc)
         play_session = PlaySession()
     game = Game(
+        id=setup.gameId,
         play_session_id=play_session.id,
         status="ACTIVE",
         win_condition=setup.winCondition,

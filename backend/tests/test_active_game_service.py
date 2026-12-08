@@ -91,6 +91,7 @@ class ActiveGameTest(unittest.TestCase):
         self.assertEqual(len(list(self.session.scalars(select(Game).where(Game.status == "ACTIVE")))), 1)
 
     def test_creation_persists_internal_names_with_fallback(self):
+        setup_game_id = uuid4()
         pools = {}
         for content_type in ("QUIZ", "RUSH"):
             items = [Content(type=content_type, active=True) for _ in range(12)]
@@ -100,12 +101,13 @@ class ActiveGameTest(unittest.TestCase):
         setup = GameCreate(teams=[
             {"name": "Drużyna 1", "color": "#91abea", "avatar": "owl"},
             {"color": "#f28e9a", "avatar": "rocket"},
-        ], hexCount=12, winCondition="ELIMINATION", streakToBonus=3, resurrectionEnabled=True)
+        ], hexCount=12, winCondition="ELIMINATION", streakToBonus=3, resurrectionEnabled=True, gameId=setup_game_id)
         with patch("app.services.game_service.free_content", side_effect=lambda session, party_id, kind: list(pools.get(kind, []))):
             with patch("app.services.game_service.take_content", side_effect=lambda session, pool, kind: pool.pop()):
                 game = create_game(self.session, setup)
         self.session.expire_all()
-        stored = get_game(self.session, game.id)
+        self.assertEqual(game.id, setup_game_id)
+        stored = get_game(self.session, setup_game_id)
         self.assertEqual({team.color: team.name for team in stored.teams}, {
             "#91abea": "Drużyna 1", "#f28e9a": "Drużyna 2",
         })

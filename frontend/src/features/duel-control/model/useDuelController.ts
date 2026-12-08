@@ -25,8 +25,9 @@ export function useDuelController(initialDuel: Duel, onGameUpdated: (game: Game)
     transport.publish(duelSnapshot())
     return () => {
       unsubscribe()
-      transport.close()
       useDuelStore.getState().reset()
+      transport.publish(duelSnapshot())
+      transport.close()
     }
   }, [initialDuel, transport])
 

@@ -18,7 +18,17 @@ export type GameTeam = {
   bonusMoves?: number
 }
 
+export type FinalTeamStatistics = {
+  teamId: string
+  place: number
+  ownedHexes: number
+  duelWins: number
+  capturedHexes: number
+  longestStreak: number
+}
+
 export type Game = {
+  finalStatistics?: FinalTeamStatistics[] | null
   winnerTeamId?: string | null
   gameId?: string
   status?: string

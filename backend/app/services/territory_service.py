@@ -8,7 +8,7 @@ from app.models import Game, GameHex, GameTeam
 from app.services.game_service import neighbors
 
 
-def capture_enemy_hex(session: Session, game: Game, target: GameHex, attacker: GameTeam, defender: GameTeam) -> None:
+def capture_enemy_hex(session: Session, game: Game, target: GameHex, attacker: GameTeam, defender: GameTeam) -> int:
     """Apply the locked v1 CAPTURE rule. The caller owns the transaction."""
     if target.is_base:
         defender_hexes = list(session.scalars(select(GameHex).where(
@@ -19,11 +19,13 @@ def capture_enemy_hex(session: Session, game: Game, target: GameHex, attacker: G
         for game_hex in defender_hexes:
             game_hex.owner_team_id = attacker.id
             game_hex.is_base = False
+        captured = len(defender_hexes)
         defender.status = "PURGATORY" if game.resurrection_enabled else "ELIMINATED"
         defender.streak = 0
         defender.bonus_moves = 0
     else:
         target.owner_team_id = attacker.id
+        captured = 1
         defender_base = session.scalar(select(GameHex).where(
             GameHex.game_id == game.id,
             GameHex.owner_team_id == defender.id,
@@ -49,6 +51,7 @@ def capture_enemy_hex(session: Session, game: Game, target: GameHex, attacker: G
             for point, game_hex in owned.items():
                 if point not in reached:
                     game_hex.owner_team_id = attacker.id
+                    captured += 1
 
     if game.win_condition == "ELIMINATION":
         owners = set(session.scalars(select(GameHex.owner_team_id).where(
@@ -59,4 +62,5 @@ def capture_enemy_hex(session: Session, game: Game, target: GameHex, attacker: G
         if len(owners) == 1:
             game.status = "FINISHED"
             game.finished_at = datetime.now(timezone.utc)
+    return captured
 

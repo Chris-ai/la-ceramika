@@ -1,7 +1,5 @@
 import { teamLabel } from '@/entities/team'
-import { Icon } from '@iconify/react/offline'
-import duelIcon from '@iconify-icons/game-icons/crossed-swords'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { DuelSnapshot } from '@/features/duel-control'
 import { DuelImage } from './DuelImage'
 
@@ -24,52 +22,65 @@ function TeamMark({ avatar, color }: { avatar: string; color: string }) {
   )
 }
 
+function DuelClock({
+  team,
+  milliseconds,
+  active,
+  side,
+}: {
+  team: NonNullable<DuelSnapshot['duel']>['attacker']
+  milliseconds: number
+  active: boolean
+  side: 'attacker' | 'defender'
+}) {
+  const formatted = timer(milliseconds)
+  return (
+    <div
+      className={`duel-side duel-side--${side} ${active ? 'duel-side--active' : ''}`}
+      style={{ '--team': team.color } as CSSProperties}
+    >
+      <div className="duel-side__icon">
+        <TeamMark {...team} />
+      </div>
+      <time className="duel-clock" aria-label={`${teamLabel(team)}, pozostało ${formatted}`}>
+        {formatted}
+      </time>
+    </div>
+  )
+}
+
 export function DuelView({
   snapshot,
-  presentation = false,
+  host = false,
+  controls,
 }: {
   snapshot: DuelSnapshot
-  presentation?: boolean
+  host?: boolean
+  controls?: ReactNode
 }) {
   const { duel, phase } = snapshot
-  if (!duel)
-    return (
-      <div className="duel-empty">
-        <Icon icon={duelIcon} />
-        <span>Oczekiwanie na pojedynek</span>
-      </div>
-    )
+  if (!duel) return null
   const winner = duel.attacker.id === snapshot.winnerTeamId ? duel.attacker : duel.defender
   return (
-    <section
-      className={`duel-stage duel-stage--${phase.toLowerCase()} ${presentation ? 'duel-stage--presentation' : ''}`}
-    >
-      {phase === 'INTRO' && (
-        <div className="duel-intro">
-          <div className="duel-category-label">Kategoria</div>
-          <h1>{duel.category}</h1>
-          <div className="duel-versus">
-            <div style={{ '--team': duel.attacker.color } as CSSProperties}>
-              <TeamMark {...duel.attacker} />
-            </div>
-            <b>VS</b>
-            <div style={{ '--team': duel.defender.color } as CSSProperties}>
-              <TeamMark {...duel.defender} />
-            </div>
+    <section className={phase === 'INTRO' ? 'duel-stage duel-stage--intro' : 'duel-stage'}>
+      <div className="duel-play">
+        {phase === 'INTRO' && (
+          <div className="duel-intro">
+            <h1>{duel.category}</h1>
           </div>
-        </div>
-      )}
-      {phase === 'ACTIVE' && (
-        <div className="duel-play">
+        )}
+        {phase === 'ACTIVE' && (
           <div className={`duel-list-prompt ${duel.type === 'IDENTIFY' ? 'duel-identify-prompt' : ''}`}>
             {duel.type === 'IDENTIFY' && duel.prompt ? (
               <>
                 {duel.prompt.imageUrl ? (
-                  <DuelImage
-                    key={duel.prompt.imageUrl}
-                    src={duel.prompt.imageUrl}
-                    logo={duel.prompt.attribution === 'Logo by Brandfetch'}
-                  />
+                  <div className="duel-prompt-image">
+                    <DuelImage
+                      key={duel.prompt.imageUrl}
+                      src={duel.prompt.imageUrl}
+                      logo={duel.prompt.attribution === 'Logo by Brandfetch'}
+                    />
+                  </div>
                 ) : (
                   <h1>{duel.prompt.text}</h1>
                 )}
@@ -91,15 +102,8 @@ export function DuelView({
                     )}
                   </small>
                 )}
-                {presentation && (
-                  <>
-                    {duel.prompt.answer && (
-                      <>
-                        <br />
-                        <span className="duel-identify-prompt__answer">Odpowiedź: {duel.prompt.answer}</span>
-                      </>
-                    )}
-                  </>
+                {host && duel.prompt.answer && (
+                  <span className="duel-identify-prompt__answer">Odpowiedź: {duel.prompt.answer}</span>
                 )}
               </>
             ) : (
@@ -109,34 +113,39 @@ export function DuelView({
               </>
             )}
           </div>
-          <div className="duel-clocks">
-            <div
-              className={`duel-clock ${snapshot.activeTeamId === duel.attacker.id ? 'duel-clock--active' : ''}`}
-              style={{ '--team': duel.attacker.color } as CSSProperties}
-              aria-label={`${teamLabel(duel.attacker)}, pozostało ${timer(snapshot.attackerMs)}`}
-            >
-              <TeamMark {...duel.attacker} />
-              <time>{timer(snapshot.attackerMs)}</time>
-            </div>
-            <div
-              className={`duel-clock ${snapshot.activeTeamId === duel.defender.id ? 'duel-clock--active' : ''}`}
-              style={{ '--team': duel.defender.color } as CSSProperties}
-              aria-label={`${teamLabel(duel.defender)}, pozostało ${timer(snapshot.defenderMs)}`}
-            >
-              <TeamMark {...duel.defender} />
-              <time>{timer(snapshot.defenderMs)}</time>
-            </div>
+        )}
+        {phase === 'RESULT' && (
+          <div className="duel-result">
+            <span>Zwycięża</span>
+            <span role="img" aria-label={`Zwycięska drużyna: ${teamLabel(winner)}`}>
+              <TeamMark {...winner} />
+            </span>
           </div>
+        )}
+        <div className={`duel-scoreboard ${phase === 'RESULT' ? 'duel-scoreboard--result' : ''}`}>
+          {phase !== 'RESULT' && (
+            <DuelClock
+              team={duel.attacker}
+              milliseconds={snapshot.attackerMs}
+              active={phase === 'ACTIVE' && snapshot.activeTeamId === duel.attacker.id}
+              side="attacker"
+            />
+          )}
+          {controls && (
+            <div className="duel-controls" role="group" aria-label="Sterowanie hosta">
+              {controls}
+            </div>
+          )}
+          {phase !== 'RESULT' && (
+            <DuelClock
+              team={duel.defender}
+              milliseconds={snapshot.defenderMs}
+              active={phase === 'ACTIVE' && snapshot.activeTeamId === duel.defender.id}
+              side="defender"
+            />
+          )}
         </div>
-      )}
-      {phase === 'RESULT' && (
-        <div className="duel-result">
-          <span>Zwycięża</span>
-          <span role="img" aria-label={`Zwycięska drużyna: ${teamLabel(winner)}`}>
-            <TeamMark {...winner} />
-          </span>
-        </div>
-      )}
+      </div>
     </section>
   )
 }

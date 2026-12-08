@@ -1,10 +1,9 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
   teamIcons,
   gameSetupSchema,
-  mapSizes,
   teamColors,
   toGameSetupPayload,
   type GameSetupFormValues,
@@ -18,9 +17,10 @@ import './GameSetupForm.css'
 type GameSetupFormProps = {
   onSubmit: (payload: ReturnType<typeof toGameSetupPayload>) => Promise<void>
   onCancel?: () => void
+  extraAction?: ReactNode
 }
 
-export function GameSetupForm({ onSubmit, onCancel }: GameSetupFormProps) {
+export function GameSetupForm({ onSubmit, onCancel, extraAction }: GameSetupFormProps) {
   const { frameRef, contentRef } = useSetupHeight()
   const [submitted, setSubmitted] = useState<ReturnType<typeof toGameSetupPayload> | null>(null)
   const [startError, setStartError] = useState<string | null>(null)
@@ -48,7 +48,6 @@ export function GameSetupForm({ onSubmit, onCancel }: GameSetupFormProps) {
   const { fields, append, remove } = useFieldArray({ control, name: 'teams' })
   const teams = useWatch({ control, name: 'teams' }) ?? []
   const mapPreset = useWatch({ control, name: 'mapPreset' }) ?? 'M'
-  const sizes = mapSizes(teams.length)
 
   function addTeam() {
     if (teams.length >= 6) return
@@ -86,11 +85,11 @@ export function GameSetupForm({ onSubmit, onCancel }: GameSetupFormProps) {
             </div>
             <form noValidate onSubmit={handleSubmit(onValidSubmit)}>
               <div className="form-grid">
-                <div className="settings-column">
+                <div className="board-and-teams">
                   <fieldset className="form-section">
                     <legend>Plansza</legend>
 
-                    <div className="map-size-options" role="group" aria-label="Liczba heksów na planszy">
+                    <div className="map-size-options" role="group" aria-label="Rozmiar mapy">
                       {(['S', 'M', 'XL', 'XXL'] as const).map((preset) => (
                         <button
                           type="button"
@@ -103,62 +102,61 @@ export function GameSetupForm({ onSubmit, onCancel }: GameSetupFormProps) {
                           }}
                         >
                           <strong>{preset}</strong>
-                          <span>{sizes[preset]} heksów</span>
                         </button>
                       ))}
                     </div>
                   </fieldset>
 
-                  <fieldset className="form-section">
-                    <legend>Ustawienia rozgrywki</legend>
-                    <label className="field">
-                      <span>Seria do bonusowego ruchu</span>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        aria-invalid={!!errors.streakToBonus}
-                        {...register('streakToBonus', { onChange: () => setSubmitted(null) })}
-                      />
-                      {errors.streakToBonus && (
-                        <small className="field-error">{errors.streakToBonus.message}</small>
-                      )}
-                    </label>
-                    <label className="toggle-row">
-                      <span>
-                        <strong>Wskrzeszanie drużyn</strong>
-                      </span>
-                      <Controller
-                        control={control}
-                        name="resurrectionEnabled"
-                        render={({ field }) => (
-                          <input
-                            type="checkbox"
-                            role="switch"
-                            checked={field.value}
-                            onChange={(event) => {
-                              field.onChange(event.target.checked)
-                              setSubmitted(null)
-                            }}
-                          />
-                        )}
-                      />
-                    </label>
-                    <label className="session-option field streak-field">
-                      <input type="checkbox" {...register('continueSession')} /> Nowy zestaw pytań
-                    </label>
-                  </fieldset>
+                  <TeamFields
+                    fields={fields}
+                    teams={teams}
+                    errors={errors}
+                    setValue={setValue}
+                    onAdd={addTeam}
+                    onRemove={removeTeam}
+                    onChange={() => setSubmitted(null)}
+                  />
                 </div>
 
-                <TeamFields
-                  fields={fields}
-                  teams={teams}
-                  errors={errors}
-                  setValue={setValue}
-                  onAdd={addTeam}
-                  onRemove={removeTeam}
-                  onChange={() => setSubmitted(null)}
-                />
+                <fieldset className="form-section">
+                  <legend>Ustawienia rozgrywki</legend>
+                  <label className="field">
+                    <span>Seria do bonusowego ruchu</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      aria-invalid={!!errors.streakToBonus}
+                      {...register('streakToBonus', { onChange: () => setSubmitted(null) })}
+                    />
+                    {errors.streakToBonus && (
+                      <small className="field-error">{errors.streakToBonus.message}</small>
+                    )}
+                  </label>
+                  <label className="toggle-row">
+                    <span>
+                      <strong>Wskrzeszanie drużyn</strong>
+                    </span>
+                    <Controller
+                      control={control}
+                      name="resurrectionEnabled"
+                      render={({ field }) => (
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          checked={field.value}
+                          onChange={(event) => {
+                            field.onChange(event.target.checked)
+                            setSubmitted(null)
+                          }}
+                        />
+                      )}
+                    />
+                  </label>
+                  <label className="session-option field streak-field">
+                    <input type="checkbox" {...register('continueSession')} /> Nowy zestaw pytań
+                  </label>
+                </fieldset>
               </div>
               <div className="form-footer">
                 <span className="icon-credit">
@@ -172,6 +170,7 @@ export function GameSetupForm({ onSubmit, onCancel }: GameSetupFormProps) {
                   </a>
                 </span>
                 <div className="form-footer__actions">
+                  {extraAction}
                   {onCancel && (
                     <Button className="form-footer__back" onClick={onCancel} disabled={isSubmitting}>
                       Wróć
@@ -185,8 +184,8 @@ export function GameSetupForm({ onSubmit, onCancel }: GameSetupFormProps) {
               {submitted && (
                 <div className="config-preview" role="status">
                   Konfiguracja gotowa: {submitted.teams.length}{' '}
-                  {submitted.teams.length <= 4 ? 'drużyny' : 'drużyn'}, {submitted.hexCount} heksów,{' '}
-                  eliminacja, wskrzeszanie {submitted.resurrectionEnabled ? 'włączone' : 'wyłączone'}.
+                  {submitted.teams.length <= 4 ? 'drużyny' : 'drużyn'}, eliminacja, wskrzeszanie{' '}
+                  {submitted.resurrectionEnabled ? 'włączone' : 'wyłączone'}.
                 </div>
               )}
               {startError && (

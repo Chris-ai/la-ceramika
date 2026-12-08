@@ -3,6 +3,7 @@ export {
   activeGameQueryOptions,
   gameQueryKey,
   gameQueryOptions,
+  manualSummaryQueryOptions,
   recentGamesQueryOptions,
 } from './api/gameQueries.ts'
-export type { Game, GameSummary, GameTeam, Hex } from './model/types.ts'
+export type { FinalTeamStatistics, Game, GameSummary, GameTeam, Hex } from './model/types.ts'

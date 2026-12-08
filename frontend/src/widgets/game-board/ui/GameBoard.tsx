@@ -19,7 +19,8 @@ import {
 import { nextPlayer } from '@/features/end-turn'
 import { createDuel, getCurrentDuel, type Duel } from '@/features/duel-control'
 import { HexActionPanel } from '@/features/select-hex-action'
-import { DuelHost } from '@/widgets/duel-screen'
+import { DuelGameScreen } from '@/widgets/duel-screen'
+import { getBoardTurn } from '../model/getBoardTurn'
 import { PurgatoryPanel } from './PurgatoryPanel'
 import { ActionWheel } from './ActionWheel'
 import { HexMap } from './HexMap'
@@ -108,15 +109,7 @@ export function GameBoard({ map, onGameUpdated }: { map: Game; onGameUpdated: (g
       cancelled = true
     }
   }, [map.gameId])
-  const activeTeamIndex = Math.max(
-    0,
-    map.teams.findIndex((team) => team.id === map.currentTeamId),
-  )
-  const activeTeam = map.teams[activeTeamIndex]
-  const actionCount =
-    activeTeam.status === 'PURGATORY' || map.status === 'FINISHED'
-      ? 0
-      : (map.baseMoveUsed ? 0 : 1) + (activeTeam.bonusMoves ?? 0)
+  const { activeTeam, actionCount } = getBoardTurn(map)
 
   function requestNextTurn() {
     if (!map.baseMoveUsed) {
@@ -152,8 +145,6 @@ export function GameBoard({ map, onGameUpdated }: { map: Game; onGameUpdated: (g
     <main className="board-screen">
       <HexMap
         game={map}
-        activeTeamIndex={activeTeamIndex}
-        actionCount={actionCount}
         selectedHex={selectedHex}
         isEntering={isMapEntering}
         onSelect={(hex, mode) => {
@@ -162,23 +153,15 @@ export function GameBoard({ map, onGameUpdated }: { map: Game; onGameUpdated: (g
             if (duelMutation.isPending || activeDuel) return
             setHexActionTarget(null)
             setActionError(null)
-            const presentation = window.open(`/game/${map.gameId}/presentation`, 'la-ceramica-presentation')
             void duelMutation
               .mutateAsync({ gameId: map.gameId, hexId: hex.id })
-              .then((duel) => {
-                setActiveDuel(duel)
-                presentation?.focus()
-                window.focus()
-              })
+              .then(setActiveDuel)
               .catch(async (error) => {
                 const existingDuel = await getCurrentDuel(map.gameId!).catch(() => null)
                 if (existingDuel) {
                   setActiveDuel(existingDuel)
-                  presentation?.focus()
-                  window.focus()
                   return
                 }
-                presentation?.close()
                 setActionError(error instanceof Error ? error.message : 'Nie udało się rozpocząć pojedynku.')
               })
             return
@@ -329,7 +312,7 @@ export function GameBoard({ map, onGameUpdated }: { map: Game; onGameUpdated: (g
         />
       )}
       {activeDuel && (
-        <DuelHost
+        <DuelGameScreen
           initialDuel={activeDuel}
           onGameUpdated={onGameUpdated}
           onReturn={() => {

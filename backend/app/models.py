@@ -126,6 +126,8 @@ class Game(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
     last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    duel_correction: Mapped[dict | None] = mapped_column(JSONB)
+    final_statistics: Mapped[list[dict] | None] = mapped_column(JSONB)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     teams: Mapped[list["GameTeam"]] = relationship(cascade="all, delete-orphan", order_by="GameTeam.turn_order")
@@ -143,6 +145,9 @@ class GameTeam(Base):
     status: Mapped[str] = mapped_column(String(12), default="ACTIVE")
     streak: Mapped[int] = mapped_column(Integer, default=0)
     bonus_moves: Mapped[int] = mapped_column(Integer, default=0)
+    captured_hexes: Mapped[int] = mapped_column(Integer, default=0)
+    consecutive_wins: Mapped[int] = mapped_column(Integer, default=0)
+    longest_win_streak: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     __table_args__ = (
         UniqueConstraint("game_id", "turn_order", name="uq_game_team_turn_order"),
@@ -188,6 +193,7 @@ class Duel(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     game_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("game.id", ondelete="CASCADE"), index=True)
     target_hex_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("game_hex.id"))
+    target_was_base: Mapped[bool | None] = mapped_column(Boolean)
     attacker_team_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("game_team.id"))
     defender_team_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("game_team.id"))
     category_id: Mapped[int] = mapped_column(ForeignKey("category.id"))

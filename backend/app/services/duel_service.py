@@ -20,6 +20,7 @@ from app.models import (
 )
 from app.services.duel_image_service import fetch_proxied_image, resolve_image
 from app.services.game_service import get_game, neighbors, serialize_game
+from app.services.game_statistics_service import record_move
 from app.services.territory_service import capture_enemy_hex
 
 
@@ -127,13 +128,28 @@ def create_duel(session: Session, game_id: UUID, target_hex_id: UUID) -> Duel:
         if active.target_hex_id == target_hex_id:
             return active
         raise HTTPException(409, "W tej grze trwa już pojedynek.")
-    list_categories = list(session.execute(
+    duel = draw_duel(session, game, target, attacker, defender)
+    touch_game(game)
+    session.commit()
+    session.refresh(duel)
+    return duel
+
+
+def draw_duel(
+    session: Session, game: Game, target: GameHex, attacker: GameTeam, defender: GameTeam,
+    *, exclude_category_id: int | None = None,
+) -> Duel:
+    categories = (
         select(DuelCategory, Category).join(Category, Category.id == DuelCategory.category_id)
-        .where(DuelCategory.type == "LIST", Category.active.is_(True))
+        .where(Category.active.is_(True))
+    )
+    if exclude_category_id is not None:
+        categories = categories.where(DuelCategory.category_id != exclude_category_id)
+    list_categories = list(session.execute(
+        categories.where(DuelCategory.type == "LIST")
     ))
     identify_categories = list(session.execute(
-        select(DuelCategory, Category).join(Category, Category.id == DuelCategory.category_id)
-        .where(DuelCategory.type == "IDENTIFY", Category.active.is_(True))
+        categories.where(DuelCategory.type == "IDENTIFY")
     ))
     if not list_categories and not identify_categories:
         raise HTTPException(409, "Brak aktywnej kategorii dla pojedynku.")
@@ -162,10 +178,8 @@ def create_duel(session: Session, game_id: UUID, target_hex_id: UUID) -> Duel:
         duel = Duel(game_id=game.id, target_hex_id=target.id, attacker_team_id=attacker.id,
                     defender_team_id=defender.id, category_id=duel_category.category_id,
                     type="LIST", status="INTRO")
+    duel.target_was_base = target.is_base
     session.add(duel)
-    touch_game(game)
-    session.commit()
-    session.refresh(duel)
     return duel
 
 
@@ -246,14 +260,41 @@ def finish_duel(session: Session, game_id: UUID, duel_id: UUID, winner_team_id: 
         raise HTTPException(409, "Pojedynek nie jest aktywny.")
     if winner_team_id not in {duel.attacker_team_id, duel.defender_team_id}:
         raise HTTPException(422, "Zwycięzca nie uczestniczy w tym pojedynku.")
-    game = session.get(Game, game_id, with_for_update=True)
     if game is None or game.status != "ACTIVE":
         raise HTTPException(409, "Gra nie jest aktywna.")
     attacker = session.get(GameTeam, duel.attacker_team_id)
     defender = session.get(GameTeam, duel.defender_team_id)
     target = session.get(GameHex, duel.target_hex_id)
-    if game.current_team_id != attacker.id:
+    if not _is_current_turn_duel(session, duel, game):
         raise HTTPException(409, "Tura drużyny atakującej już się zmieniła.")
+    duel.target_was_base = target.is_base
+    game.duel_correction = {
+        "duel_id": str(duel.id),
+        "base_move_used": game.base_move_used,
+        "teams": {
+            str(team.id): {
+                "status": team.status, "streak": team.streak, "bonus_moves": team.bonus_moves,
+                "captured_hexes": team.captured_hexes, "consecutive_wins": team.consecutive_wins,
+                "longest_win_streak": team.longest_win_streak,
+            }
+            for team in (attacker, defender)
+        },
+        "defender_hexes": {
+            str(tile.id): tile.is_base
+            for tile in session.scalars(select(GameHex).where(
+                GameHex.game_id == game.id, GameHex.owner_team_id == defender.id, GameHex.status == "ACTIVE",
+            ))
+        },
+    }
+    apply_duel_result(session, game, duel, target, attacker, defender, winner_team_id)
+    session.commit()
+    return duel, get_game(session, game.id)
+
+
+def apply_duel_result(
+    session: Session, game: Game, duel: Duel, target: GameHex, attacker: GameTeam, defender: GameTeam,
+    winner_team_id: UUID,
+) -> None:
     using_bonus = game.base_move_used
     if using_bonus:
         if attacker.bonus_moves <= 0:
@@ -270,12 +311,9 @@ def finish_duel(session: Session, game_id: UUID, duel_id: UUID, winner_team_id: 
                 attacker.streak = 0
         else:
             attacker.streak = 0
-    if attacker_won:
-        capture_enemy_hex(session, game, target, attacker, defender)
+    captured = capture_enemy_hex(session, game, target, attacker, defender) if attacker_won else 0
+    record_move(attacker, attacker_won, captured)
     duel.status = "FINISHED"
     duel.winner_team_id = winner_team_id
     duel.finished_at = datetime.now(timezone.utc)
-    touch_game(game)
-    session.commit()
-    session.refresh(duel)
-    return duel, get_game(session, game.id)
+    game.last_activity_at = duel.finished_at

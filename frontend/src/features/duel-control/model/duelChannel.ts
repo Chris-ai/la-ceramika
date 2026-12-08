@@ -13,11 +13,13 @@ type DuelCommand = 'START' | 'PASS' | 'SWITCH' | 'RETURN'
 type Message =
   | { kind: 'SNAPSHOT'; snapshot: DuelSnapshot }
   | { kind: 'REQUEST_SNAPSHOT' }
+  | { kind: 'GAME_UPDATED' }
   | { kind: 'COMMAND'; command: DuelCommand }
 
 export type DuelTransport = {
   publish(snapshot: DuelSnapshot): void
   requestSnapshot(): void
+  gameUpdated(): void
   command(command: DuelCommand): void
   subscribe(listener: (message: Message) => void): () => void
   close(): void
@@ -31,6 +33,7 @@ export function createDuelTransport(gameId: string): DuelTransport {
   return {
     publish: (snapshot) => connection().postMessage({ kind: 'SNAPSHOT', snapshot } satisfies Message),
     requestSnapshot: () => connection().postMessage({ kind: 'REQUEST_SNAPSHOT' } satisfies Message),
+    gameUpdated: () => connection().postMessage({ kind: 'GAME_UPDATED' } satisfies Message),
     command: (command) => connection().postMessage({ kind: 'COMMAND', command } satisfies Message),
     subscribe(listener) {
       const subscribedChannel = connection()

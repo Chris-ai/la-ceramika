@@ -11,25 +11,19 @@ import {
   polygonPoints,
   shadeColor,
 } from '@/entities/hex'
+import { getBoardTurn } from '../model/getBoardTurn'
+import './GameBoard.css'
 
 type HexMapProps = {
   game: Game
-  activeTeamIndex: number
-  actionCount: number
-  selectedHex: string | null
-  isEntering: boolean
-  onSelect: (hex: Hex, mode: 'NEUTRAL' | 'DUEL' | null) => void
+  selectedHex?: string | null
+  isEntering?: boolean
+  canSelectHex?: (hex: Hex) => boolean
+  onSelect?: (hex: Hex, mode: 'NEUTRAL' | 'DUEL' | null, anchor: SVGGElement) => void
 }
 
-export function HexMap({
-  game,
-  activeTeamIndex,
-  actionCount,
-  selectedHex,
-  isEntering,
-  onSelect,
-}: HexMapProps) {
-  const activeTeam = game.teams[activeTeamIndex]
+export function HexMap({ game, selectedHex, isEntering = false, canSelectHex, onSelect }: HexMapProps) {
+  const { activeTeamIndex, activeTeam, actionCount } = getBoardTurn(game)
   const activeTerritory = game.hexes.filter((hex) => hex.ownerTeamIndex === activeTeamIndex)
   const canReach = (hex: Hex) => actionCount > 0 && activeTerritory.some((owned) => areAdjacent(owned, hex))
   const centers = game.hexes.map((hex) => hexCenter(hex.q, hex.r))
@@ -69,11 +63,14 @@ export function HexMap({
           const corners = hexVertices(x, y)
           const height = hexDepth(hex.q, hex.r)
           const label = team
-            ? `Baza drużyny ${teamLabel(team)}`
+            ? `${hex.isBase ? 'Baza' : 'Pole'} drużyny ${teamLabel(team)}`
             : canAttack
               ? 'Sąsiedni neutralny heks'
               : 'Neutralny heks'
-          const select = () => onSelect(hex, mode)
+          const select =
+            onSelect && (!canSelectHex || canSelectHex(hex))
+              ? (anchor: SVGGElement) => onSelect(hex, mode, anchor)
+              : undefined
           return (
             <g
               key={key}
@@ -85,15 +82,15 @@ export function HexMap({
                     }
                   : undefined
               }
-              className={`board-tile ${hex.status === 'DESTROYED' ? 'board-tile--destroyed' : ''} ${isEntering ? 'board-tile--enter' : ''} ${isActiveBase ? 'board-tile--active' : ''} ${mode ? 'board-tile--available' : ''}`}
-              role="button"
-              tabIndex={0}
+              className={`board-tile ${hex.status === 'DESTROYED' ? 'board-tile--destroyed' : ''} ${isEntering ? 'board-tile--enter' : ''} ${isActiveBase ? 'board-tile--active' : ''} ${mode && select ? 'board-tile--available' : ''}`}
+              role={select ? 'button' : undefined}
+              tabIndex={select ? 0 : undefined}
               aria-label={label}
-              onClick={select}
+              onClick={select && ((event) => select(event.currentTarget))}
               onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
+                if (select && (event.key === 'Enter' || event.key === ' ')) {
                   event.preventDefault()
-                  select()
+                  select(event.currentTarget)
                 }
               }}
             >

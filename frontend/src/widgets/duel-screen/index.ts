@@ -1,2 +1,2 @@
-export { DuelHost } from './ui/DuelHost'
-export { DuelPresentation } from './ui/DuelPresentation'
+export { DuelGameScreen } from './ui/DuelGameScreen'
+export { DuelHostPanel } from './ui/DuelHostPanel'

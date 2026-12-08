@@ -4,7 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.schemas import ChallengeResult, ChallengeStart, DuelFinish, GameCreate, GameState, GameSummary, RouletteBet, NextPlayer, NextDuelPrompt
+from app.schemas import ChallengeResult, ChallengeStart, DuelFinish, FinalTeamStatistics, GameCreate, GameState, GameSummary, HexCorrection, RouletteBet, NextPlayer, NextDuelPrompt
+from app.models import Game
 from app.services.active_game_service import find_active_game
 from app.services.challenge_service import submit_answer, spin_roulette, start_challenge
 from app.services.duel_service import (
@@ -17,6 +18,8 @@ from app.services.duel_service import (
     start_duel,
 )
 from app.services.game_service import create_game, get_game, list_games, next_player, serialize_game, serialize_game_summary
+from app.services.hex_correction_service import correct_hex, hex_correction_options
+from app.services.game_statistics_service import finish_manually
 
 router = APIRouter(prefix="/games", tags=["games"])
 
@@ -74,6 +77,16 @@ def get_current_duel(game_id: UUID, session: Session = Depends(get_db)):
     return serialize_duel(session, duel) if duel else None
 
 
+@router.get("/{game_id}/hexes/{hex_id}/correction")
+def get_hex_correction(game_id: UUID, hex_id: UUID, session: Session = Depends(get_db)):
+    return hex_correction_options(session, game_id, hex_id)
+
+
+@router.post("/{game_id}/hexes/{hex_id}/correction", response_model=GameState)
+def post_hex_correction(game_id: UUID, hex_id: UUID, payload: HexCorrection, session: Session = Depends(get_db)):
+    return serialize_game(correct_hex(session, game_id, hex_id, payload))
+
+
 @router.post("/{game_id}/duels/{duel_id}/start")
 def activate_duel(game_id: UUID, duel_id: UUID, session: Session = Depends(get_db)):
     return serialize_duel(session, start_duel(session, game_id, duel_id))
@@ -106,6 +119,19 @@ def advance_player(game_id: UUID, payload: NextPlayer, session: Session = Depend
         return serialize_game(next_player(session, game_id, payload.currentTeamId))
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/{game_id}/finish", response_model=GameState)
+def finish_game(game_id: UUID, session: Session = Depends(get_db)):
+    return serialize_game(finish_manually(session, game_id))
+
+
+@router.get("/{game_id}/manual-summary", response_model=list[FinalTeamStatistics] | None)
+def get_manual_summary(game_id: UUID, session: Session = Depends(get_db)):
+    game = session.get(Game, game_id)
+    if game is None:
+        raise HTTPException(404, "Nie znaleziono gry.")
+    return game.final_statistics
 
 
 @router.post("/{game_id}/resurrection")

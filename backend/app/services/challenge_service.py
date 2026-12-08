@@ -11,6 +11,7 @@ from app.models import (
 )
 from app.services.game_service import neighbors
 from app.services.active_game_service import touch_game
+from app.services.game_statistics_service import record_move
 
 
 def context(session: Session, game_id: UUID, hex_id: UUID, challenge_type: str):
@@ -119,6 +120,7 @@ def resolve_challenge(session: Session, game_id: UUID, hex_id: UUID, challenge_t
         team.bonus_moves -= 1
     else:
         game.base_move_used = True
+    record_move(team, won, captured_hexes=int(won))
     if won:
         game_hex.owner_team_id = team.id
         if resurrecting:

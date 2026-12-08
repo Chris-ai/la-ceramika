@@ -5,7 +5,7 @@ import { createDuelTransport, useDuelController, type Duel } from '@/features/du
 import { DuelView } from './DuelView'
 import './DuelScreen.css'
 
-export function DuelHost({
+export function DuelGameScreen({
   initialDuel,
   onGameUpdated,
   onReturn,
@@ -36,15 +36,8 @@ export function DuelHost({
     }
   }, [transport])
   return (
-    <div className="duel-host-screen">
+    <div className="duel-game-screen">
       <DuelView snapshot={snapshot} />
-      <button
-        className="duel-reopen-host"
-        type="button"
-        onClick={() => window.open(`/game/${initialDuel.gameId}/presentation`, 'la-ceramica-presentation')}
-      >
-        Otwórz panel hosta
-      </button>
       {error && (
         <div className="duel-error" role="alert">
           {error}

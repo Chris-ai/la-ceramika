@@ -1,6 +1,7 @@
 import type { ChallengeAnswer } from '../api/challengeApi'
 import { useEffect, useRef, useState } from 'react'
 import type { QuizQuestion } from '../model/quizData'
+import { QuizOrderList } from './QuizOrderList'
 import './QuizGame.css'
 
 const shuffle = <T,>(items: T[]) => {
@@ -94,10 +95,19 @@ export function QuizGame({
   }, [isReady, result, question, onResolved])
 
   const canSubmit = question.type === 'ABCD' ? answer !== null : order.length === 4
+  const orderDisabled = !isReady || result !== null || timeLeft <= 0
   const expectedOrder =
-    question.type === 'ORDER'
-      ? [...question.options].sort((first, second) => first.correct_position - second.correct_position)
-      : []
+    question.type === 'ORDER' && result
+      ? [...question.options]
+          .sort((first, second) => first.correct_position - second.correct_position)
+          .map(({ text }) => text)
+      : undefined
+
+  function updateOrder(next: string[]) {
+    if (orderDisabled || resolvedRef.current) return
+    orderRef.current = next
+    setOrder(next)
+  }
   return (
     <div className="quiz-game">
       <div className="quiz-question-wrap">
@@ -145,7 +155,7 @@ export function QuizGame({
           </div>
         ) : (
           <>
-            <p className="quiz-order-hint">Klikaj elementy w odpowiedniej kolejności.</p>
+            <p className="quiz-order-hint">Wybierz elementy. Użyj uchwytu, aby zmienić ich kolejność.</p>
             <div className="quiz-order-pool">
               {orderChoices.map((option, index) => {
                 const position = order.indexOf(option.text)
@@ -153,47 +163,26 @@ export function QuizGame({
                   <button
                     type="button"
                     key={option.text}
-                    disabled={result !== null || timeLeft <= 0 || position >= 0}
+                    disabled={orderDisabled || position >= 0}
                     style={{ animationDelay: `${index * 80}ms` }}
                     className={`quiz-order-choice ${position >= 0 ? 'quiz-order-choice--used' : ''}`}
-                    onClick={() =>
-                      setOrder((current) => {
-                        if (current.length >= 4 || current.includes(option.text)) return current
-                        const next = [...current, option.text]
-                        orderRef.current = next
-                        return next
-                      })
-                    }
+                    onClick={() => {
+                      const current = orderRef.current
+                      if (current.length < 4 && !current.includes(option.text))
+                        updateOrder([...current, option.text])
+                    }}
                   >
                     {option.text}
                   </button>
                 )
               })}
             </div>
-            <div className="quiz-order-list" aria-label="Ustalona kolejność">
-              {Array.from({ length: 4 }, (_, index) => {
-                const text = order[index]
-                const isCorrect = result && text && expectedOrder[index]?.text === text
-                return (
-                  <button
-                    type="button"
-                    key={index}
-                    disabled={!text || result !== null || timeLeft <= 0}
-                    className={`quiz-order-slot ${text ? 'quiz-order-slot--filled' : ''} ${
-                      result && text ? (isCorrect ? 'quiz-answer--correct' : 'quiz-answer--wrong') : ''
-                    }`}
-                    onClick={() => {
-                      const next = order.filter((_, position) => position !== index)
-                      orderRef.current = next
-                      setOrder(next)
-                    }}
-                  >
-                    <span>{index + 1}</span>
-                    <strong>{text ?? 'Wybierz element'}</strong>
-                  </button>
-                )
-              })}
-            </div>
+            <QuizOrderList
+              order={order}
+              disabled={orderDisabled}
+              expectedOrder={expectedOrder}
+              onChange={updateOrder}
+            />
           </>
         )}
         <div className="quiz-submit-slot">

@@ -44,15 +44,13 @@
 .form-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  align-items: start;
   gap: 24px;
   padding: 26px 34px 28px;
 }
 
-.settings-column {
-  grid-column: 2;
-  grid-row: 1;
+.board-and-teams {
   display: grid;
-  align-content: start;
   gap: 22px;
 }
 .form-section {
@@ -77,7 +75,6 @@
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 4px;
   min-width: 0;
   min-height: 72px;
   padding: 7px 3px;
@@ -91,10 +88,6 @@
 .map-size-button strong {
   font-size: var(--font-size-2xl);
   line-height: var(--line-height-tight);
-}
-.map-size-button span {
-  font-size: var(--font-size-xs);
-  white-space: nowrap;
 }
 .map-size-button--selected {
   background: var(--color-accent-soft);
@@ -349,10 +342,6 @@ button:focus-visible,
 @media (max-width: 850px) {
   .form-grid {
     grid-template-columns: 1fr;
-  }
-  .settings-column {
-    grid-column: 1;
-    grid-row: 2;
   }
 }
 
