@@ -11,11 +11,11 @@ const metrics = [
   { field: 'longestStreak', label: 'Najdłuższa seria' },
 ] as const
 
-function TeamIcon({ team }: { team: GameTeam }) {
+function TeamIcon({ team, color = team.color }: { team: GameTeam; color?: string }) {
   const label = teamLabel(team)
   return (
     <span role="img" aria-label={label} title={label}>
-      <TeamAvatar slug={team.avatar.replace('game-icons:', '')} color={team.color} />
+      <TeamAvatar slug={team.avatar.replace('game-icons:', '')} color={color} />
     </span>
   )
 }
@@ -66,26 +66,26 @@ export function GameStatistics({
         </button>
       </header>
       <div className="game-statistics__layout">
-        <ol className="game-statistics__podium" aria-label="Podium">
-          {[1, 2, 3].map((place) => {
-            const placed = standings.filter((entry) => entry.place === place)
-            return placed.length ? (
-              <li key={place} className={`game-statistics__place game-statistics__place--${place}`}>
-                <div className="game-statistics__medalists">
-                  {placed.map(({ team, teamId }) => (
-                    <TeamIcon key={teamId} team={team} />
-                  ))}
-                </div>
-                <div className="game-statistics__step" aria-label={`Miejsce ${place}`}>
-                  {place}
-                </div>
-              </li>
-            ) : null
-          })}
-        </ol>
-        <div className="game-statistics__details">
+        <div className="game-statistics__standings">
+          <ol className="game-statistics__podium" aria-label="Podium">
+            {[1, 2, 3].map((place) => {
+              const placed = standings.filter((entry) => entry.place === place)
+              return placed.length ? (
+                <li key={place} className={`game-statistics__place game-statistics__place--${place}`}>
+                  <div className="game-statistics__medalists">
+                    {placed.map(({ team, teamId }) => (
+                      <TeamIcon key={teamId} team={team} />
+                    ))}
+                  </div>
+                  <div className="game-statistics__step" aria-label={`Miejsce ${place}`}>
+                    {place}
+                  </div>
+                </li>
+              ) : null
+            })}
+          </ol>
           {remaining.length > 0 && (
-            <section>
+            <section className="game-statistics__remaining">
               <h2>Pozostałe miejsca</h2>
               <ul>
                 {remaining.map(({ team, teamId, place }) => (
@@ -97,21 +97,31 @@ export function GameStatistics({
               </ul>
             </section>
           )}
-          {metrics.map(({ field, label }) => (
-            <section key={field}>
-              <h2>{label}</h2>
-              <ol>
-                {[...standings]
-                  .sort((a, b) => b[field] - a[field] || a.team.turnOrder - b.team.turnOrder)
-                  .map((entry) => (
-                    <li key={entry.teamId}>
-                      <TeamIcon team={entry.team} />
+        </div>
+        <div className="game-statistics__details">
+          {metrics.map(({ field, label }) => {
+            const scored = standings
+              .filter((entry) => entry[field] > 0)
+              .sort((a, b) => b[field] - a[field] || a.team.turnOrder - b.team.turnOrder)
+            if (!scored.length) return null
+            return (
+              <section key={field}>
+                <h2>{label}</h2>
+                <ol className="game-statistics__chart" aria-label={label}>
+                  {scored.map((entry) => (
+                    <li
+                      key={entry.teamId}
+                      className="game-statistics__segment"
+                      style={{ flexGrow: entry[field], backgroundColor: entry.team.color }}
+                    >
+                      <TeamIcon team={entry.team} color="var(--color-border)" />
                       <span>{entry[field]}</span>
                     </li>
                   ))}
-              </ol>
-            </section>
-          ))}
+                </ol>
+              </section>
+            )
+          })}
         </div>
       </div>
     </dialog>
