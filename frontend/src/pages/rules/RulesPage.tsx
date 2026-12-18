@@ -102,7 +102,8 @@ export function RulesPage() {
       <p>
         Zaznacz „Kolejna partia tego samego wieczoru”, aby nie powtarzać pokazanych treści QUIZ, RUSH
         i MNIEJ / WIĘCEJ. Nowy wieczór resetuje tę pulę. Dokładne hasło DUEL nie powtarza się w jednej partii,
-        a losowanie daje pierwszeństwo kategoriom używanym najrzadziej w tej partii.
+        a losowanie daje pierwszeństwo kategoriom używanym najrzadziej w tej partii. Kategorie polegające
+        na wymienianiu przykładów mogą wrócić dopiero po wyczerpaniu dostępnych zagadek.
       </p>
       <p>
         Prowadzący obsługuje aplikację i przyciski pojedynku w osobnym oknie. Mapa służy do prezentacji.

@@ -2,10 +2,18 @@ import random
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Category, Content, Game, GameHex, HexChallenge, QuizQuestion, SessionContentUsage
+
+
+def _usage_counts(session: Session, content_ids: list[UUID]) -> dict[UUID, int]:
+    return dict(session.execute(
+        select(SessionContentUsage.content_id, func.count())
+        .where(SessionContentUsage.content_id.in_(content_ids))
+        .group_by(SessionContentUsage.content_id)
+    ).tuples().all())
 
 
 def free_content(session: Session, party_id: UUID, kind: str) -> list[UUID]:
@@ -18,6 +26,9 @@ def free_content(session: Session, party_id: UUID, kind: str) -> list[UUID]:
     values = list(session.scalars(select(Content.id).where(Content.type == kind, Content.active.is_(True),
                               Content.id.not_in(used), Content.id.not_in(reserved))))
     random.shuffle(values)
+    if kind == "RUSH" and values:
+        counts = _usage_counts(session, values)
+        values.sort(key=lambda content_id: counts.get(content_id, 0), reverse=True)
     return values
 
 
@@ -29,6 +40,9 @@ def take_content(session: Session, pool: list[UUID], kind: str) -> UUID:
             QuizQuestion.content_id.in_(pool), Category.active.is_(True))))
         if not questions:
             raise HTTPException(409, "Brak pytań QUIZ w aktywnych kategoriach.")
+        counts = _usage_counts(session, [question.content_id for question in questions])
+        lowest_count = min(counts.get(question.content_id, 0) for question in questions)
+        questions = [question for question in questions if counts.get(question.content_id, 0) == lowest_count]
         selected_type = random.choice(sorted({q.type for q in questions}))
         questions = [q for q in questions if q.type == selected_type]
         category = random.choice(sorted({q.category_id for q in questions}))

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { createDuelTransport, type DuelSnapshot } from '@/features/duel-control'
+import { createLiveDuelTransport, type DuelSnapshot } from '@/features/duel-control'
 import { Button } from '@/shared/ui/button'
 import { DuelView } from './DuelView'
 import './DuelScreen.css'
@@ -7,22 +7,24 @@ import './DuelScreen.css'
 export function DuelHostPanel({ gameId, children }: { gameId: string; children: ReactNode }) {
   const panel = useRef<HTMLElement>(null)
   const [snapshot, setSnapshot] = useState<DuelSnapshot | null>(null)
-  const transport = useMemo(() => createDuelTransport(gameId), [gameId])
+  const [connected, setConnected] = useState(false)
+  const transport = useMemo(() => createLiveDuelTransport(gameId, 'host'), [gameId])
   const phase = snapshot?.phase
+  const duelId = snapshot?.duel?.id
   useEffect(() => {
     const unsubscribe = transport.subscribe((message) => {
       if (message.kind === 'SNAPSHOT') setSnapshot(message.snapshot)
+      if (message.kind === 'CONNECTION') setConnected(message.connected)
+      if (message.kind === 'SCREEN_DISCONNECTED') setSnapshot(null)
     })
-    transport.requestSnapshot()
-    const reconnect = window.setInterval(() => transport.requestSnapshot(), 2000)
     return () => {
-      window.clearInterval(reconnect)
       unsubscribe()
       transport.close()
     }
   }, [transport])
   useEffect(() => {
-    if (phase !== 'INTRO' && phase !== 'ACTIVE') return
+    if (!duelId || !connected || (phase !== 'INTRO' && phase !== 'ACTIVE')) return
+    const currentDuelId = duelId
 
     function handleShortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey)
@@ -41,17 +43,17 @@ export function DuelHostPanel({ gameId, children }: { gameId: string; children: 
 
       if (phase === 'INTRO') {
         const start = panel.current?.querySelector<HTMLButtonElement>('.duel-start')
-        if (start && getComputedStyle(start).visibility === 'visible') transport.command('START')
+        if (start && getComputedStyle(start).visibility === 'visible') transport.command('START', currentDuelId)
         return
       }
 
-      transport.command(key === 'p' ? 'PASS' : 'SWITCH')
+      transport.command(key === 'p' ? 'PASS' : 'SWITCH', currentDuelId)
     }
 
     window.addEventListener('keydown', handleShortcut)
     return () => window.removeEventListener('keydown', handleShortcut)
-  }, [phase, transport])
-  if (!snapshot?.duel || snapshot.phase === 'IDLE') return children
+  }, [connected, duelId, phase, transport])
+  if (!snapshot || !duelId || snapshot.phase === 'IDLE') return children
 
   return (
     <main ref={panel} className="duel-host-panel" aria-label="Pojedynek">
@@ -65,7 +67,8 @@ export function DuelHostPanel({ gameId, children }: { gameId: string; children: 
                 variant="primary"
                 className="duel-start"
                 aria-keyshortcuts="Enter"
-                onClick={() => transport.command('START')}
+                disabled={!connected}
+                onClick={() => transport.command('START', duelId)}
               >
                 START
                 <kbd aria-hidden="true">Enter</kbd>
@@ -73,14 +76,15 @@ export function DuelHostPanel({ gameId, children }: { gameId: string; children: 
             )}
             {phase === 'ACTIVE' && (
               <>
-                <Button variant="keyboard" aria-keyshortcuts="P" onClick={() => transport.command('PASS')}>
+                <Button variant="keyboard" aria-keyshortcuts="P" disabled={!connected} onClick={() => transport.command('PASS', duelId)}>
                   PASS −3 s<kbd aria-hidden="true">P</kbd>
                 </Button>
                 <Button
                   variant="keyboard"
                   className="duel-change"
                   aria-keyshortcuts="Enter"
-                  onClick={() => transport.command('SWITCH')}
+                  disabled={!connected}
+                  onClick={() => transport.command('SWITCH', duelId)}
                 >
                   ZMIANA
                   <kbd aria-hidden="true">Enter</kbd>
@@ -88,13 +92,14 @@ export function DuelHostPanel({ gameId, children }: { gameId: string; children: 
               </>
             )}
             {phase === 'RESULT' && (
-              <Button variant="primary" onClick={() => transport.command('RETURN')}>
+              <Button variant="primary" disabled={!connected} onClick={() => transport.command('RETURN', duelId)}>
                 WRÓĆ DO MAPY
               </Button>
             )}
           </>
         }
       />
+      {!connected && <p className="duel-error" role="status">Przywracanie połączenia z pojedynkiem…</p>}
     </main>
   )
 }

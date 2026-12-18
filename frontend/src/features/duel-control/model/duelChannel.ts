@@ -9,7 +9,7 @@ export type DuelSnapshot = {
   activeTeamId: string | null
   winnerTeamId: string | null
 }
-type DuelCommand = 'START' | 'PASS' | 'SWITCH' | 'RETURN'
+export type DuelCommand = 'START' | 'PASS' | 'SWITCH' | 'RETURN'
 type Message =
   | { kind: 'SNAPSHOT'; snapshot: DuelSnapshot }
   | { kind: 'REQUEST_SNAPSHOT' }

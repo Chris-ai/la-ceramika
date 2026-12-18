@@ -9,9 +9,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.session import engine
-from app.models import Content, Game, GameTeam, PlaySession, SessionContentUsage
+from app.models import Category, Content, Game, GameTeam, PlaySession, QuizQuestion, SessionContentUsage
 from app.schemas import GameCreate
 from app.services.active_game_service import find_active_game, prepare_new_game
+from app.services.content_service import free_content, take_content
 from app.services.game_service import create_game, get_game, next_player
 
 
@@ -44,6 +45,35 @@ class ActiveGameTest(unittest.TestCase):
         self.assertIs(find_active_game(self.session), game)
         self.assertEqual(game.last_activity_at, before)
         self.assertEqual(get_game(self.session, game.id).last_activity_at, before)
+
+    def test_quiz_and_rush_prioritize_content_never_shown_in_earlier_evenings(self):
+        earlier_party = PlaySession()
+        category = Category(name=f"Test category {self.party_id}")
+        self.session.add_all([earlier_party, category])
+        self.session.flush()
+        earlier_game = Game(play_session_id=earlier_party.id, status="FINISHED", win_condition="ELIMINATION")
+        self.session.add(earlier_game)
+        self.session.flush()
+
+        for kind in ("QUIZ", "RUSH"):
+            seen = Content(type=kind)
+            unseen = Content(type=kind)
+            self.session.add_all([seen, unseen])
+            self.session.flush()
+            self.session.add(SessionContentUsage(
+                play_session_id=earlier_party.id, game_id=earlier_game.id, content_id=seen.id,
+            ))
+            if kind == "QUIZ":
+                self.session.add_all([
+                    QuizQuestion(content_id=seen.id, category_id=category.id, type="ABCD", question="Seen"),
+                    QuizQuestion(content_id=unseen.id, category_id=category.id, type="ORDER", question="Unseen"),
+                ])
+            self.session.flush()
+
+            pool = [item for item in free_content(self.session, self.party_id, kind) if item in {seen.id, unseen.id}]
+            self.assertEqual(take_content(self.session, pool, kind), unseen.id)
+            self.assertEqual(take_content(self.session, pool, kind), seen.id)
+            self.assertNotIn(seen.id, free_content(self.session, earlier_party.id, kind))
 
     def test_seven_day_boundary_archives_without_deleting(self):
         game = self.add_game(days=7)
@@ -81,7 +111,7 @@ class ActiveGameTest(unittest.TestCase):
         setup = GameCreate(teams=[
             {"color": "#91abea", "avatar": "owl"},
             {"color": "#f28e9a", "avatar": "bear-head"},
-        ], hexCount=12, winCondition="ELIMINATION", streakToBonus=3,
+        ], winCondition="ELIMINATION", streakToBonus=3,
             resurrectionEnabled=True, replaceActiveGameId=game_id)
         with patch("app.services.game_service.generate_connected_hexes", side_effect=RuntimeError("generation failed")):
             with self.assertRaises(RuntimeError):
@@ -101,20 +131,21 @@ class ActiveGameTest(unittest.TestCase):
         setup = GameCreate(teams=[
             {"name": "Drużyna 1", "color": "#91abea", "avatar": "owl"},
             {"color": "#f28e9a", "avatar": "rocket"},
-        ], hexCount=12, winCondition="ELIMINATION", streakToBonus=3, resurrectionEnabled=True, gameId=setup_game_id)
+        ], winCondition="ELIMINATION", streakToBonus=3, resurrectionEnabled=True, gameId=setup_game_id)
         with patch("app.services.game_service.free_content", side_effect=lambda session, party_id, kind: list(pools.get(kind, []))):
             with patch("app.services.game_service.take_content", side_effect=lambda session, pool, kind: pool.pop()):
                 game = create_game(self.session, setup)
         self.session.expire_all()
         self.assertEqual(game.id, setup_game_id)
         stored = get_game(self.session, setup_game_id)
+        self.assertEqual(len(stored.hexes), 12)
         self.assertEqual({team.color: team.name for team in stored.teams}, {
             "#91abea": "Drużyna 1", "#f28e9a": "Drużyna 2",
         })
 
     def test_next_game_can_keep_evening_without_repeating_revealed_content(self):
         setup = GameCreate(teams=[{"color": "#123456", "avatar": "owl"}, {"color": "#654321", "avatar": "fox"}],
-                           hexCount=12, streakToBonus=3, resurrectionEnabled=True)
+                           streakToBonus=3, resurrectionEnabled=True)
         first = create_game(self.session, setup)
         party_id = first.play_session_id
         shown = next(c.content_id for h in first.hexes for c in h.challenges if c.type == "QUIZ")

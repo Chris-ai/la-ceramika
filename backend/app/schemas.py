@@ -16,7 +16,6 @@ class GameCreate(BaseModel):
     continueSession: bool = False
     replaceActiveGameId: uuid.UUID | None = None
     teams: list[TeamCreate] = Field(min_length=2, max_length=6)
-    hexCount: int = Field(le=42)
     winCondition: Literal["ELIMINATION"] = "ELIMINATION"
     roundLimit: None = None
     streakToBonus: int = Field(ge=1)
@@ -24,10 +23,6 @@ class GameCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_setup(self):
-        minimum = len(self.teams) * 6
-        maximum = 36 if len(self.teams) <= 3 else 42
-        if not minimum <= self.hexCount <= maximum:
-            raise ValueError(f"Liczba heksów musi mieścić się w zakresie {minimum}–{maximum}.")
         if len({team.color.lower() for team in self.teams}) != len(self.teams):
             raise ValueError("Kolory drużyn muszą być unikalne.")
         if len({team.avatar for team in self.teams}) != len(self.teams):

@@ -175,7 +175,7 @@ def create_game(session: Session, setup: GameCreate) -> Game:
     session.flush()
     game.current_team_id = min(teams, key=lambda team: team.turn_order).id
 
-    coordinates = generate_connected_hexes(setup.hexCount)
+    coordinates = generate_connected_hexes(len(setup.teams) * 6)
     bases = choose_bases(coordinates, len(teams))
     base_owner = {point: teams[index] for index, point in enumerate(bases)}
     quiz_pool = free_content(session, play_session.id, "QUIZ")

@@ -48,12 +48,11 @@ export async function startDuel(duel: Duel) {
 }
 
 export async function nextDuelPrompt(duel: Duel) {
-  return normalizeDuel(
-    await apiRequest<Duel>(
-      `/games/${duel.gameId}/duels/${duel.id}/next-prompt`,
-      jsonRequest('POST', { previousContentId: duel.contentId }),
-    ),
+  const next = await apiRequest<Duel | null>(
+    `/games/${duel.gameId}/duels/${duel.id}/next-prompt`,
+    jsonRequest('POST', { previousContentId: duel.contentId }),
   )
+  return next ? normalizeDuel(next) : null
 }
 
 export async function finishDuel(duel: Duel, winnerTeamId: string) {

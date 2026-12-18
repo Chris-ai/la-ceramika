@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.routers.duel_live import router as duel_live_router
 from app.routers.games import router as games_router
 from app.routers.health import router as health_router
 
@@ -15,6 +16,7 @@ app.add_middleware(
 
 app.include_router(games_router)
 app.include_router(health_router)
+app.include_router(duel_live_router)
 
 @app.get("/")
 def root() -> dict[str, str]:

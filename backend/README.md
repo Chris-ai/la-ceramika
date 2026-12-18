@@ -41,3 +41,29 @@ lub anulowanie formularza nie archiwizuje poprzedniej gry.
 
 Testy: `python -m unittest discover -s tests -v` (wymagają lokalnego PostgreSQL
 po migracjach; dane testowe są wycofywane transakcyjnie).
+
+Po migracji uruchom `python -m app.seed`, aby dodać Absolutne kino, Dzieła
+sztuki, Instrumenty i obrazkowych Superbohaterów do puli DUEL. Obrazki są odczytywane
+z publicznego Cloudflare R2. Bazowy adres można ustawić w `DUEL_R2_BASE_URL`.
+Plik `seeds/duel_instruments.json` zawiera hasła z dostępnymi obrazkami.
+
+Seed dodaje też tekstowe Rebusy i Wisielca do tego samego trybu DUEL.
+Wisielec pokazuje hasło z lukami na początku i końcu, a prowadzący widzi
+pełną odpowiedź oraz ewentualny wariant z arkusza.
+
+Przy przydzielaniu QUIZ i RUSH pierwszeństwo mają treści najrzadziej
+wyświetlane w historii. W ramach jednego wieczoru pokazana treść nadal
+nie może się powtórzyć.
+
+### Panel hosta w sieci Wi-Fi
+
+Uruchom backend lokalnie na porcie 8000, a w katalogu `frontend` wpisz
+`npm run dev -- --host 0.0.0.0`. Na komputerze otwórz adres `Network`
+podany przez Vite, wejdź do gry i zeskanuj kod QR hosta telefonem.
+Vite przekazuje żądania API do lokalnego backendu przez ten sam adres.
+
+Jeśli telefon nie otwiera strony, sprawdź regułę przychodzącą dla portu
+5173 w Zaporze Windows dla sieci prywatnej i izolację urządzeń w sieci Wi-Fi.
+Otwórz pojedynek na komputerze. Panel hosta łączy się z nim przez WebSocket
+przekazywany przez Vite. Telefon i druga karta na komputerze używają tego
+samego połączenia. Zegary odliczają w karcie gry, a panel pokazuje ich stan.

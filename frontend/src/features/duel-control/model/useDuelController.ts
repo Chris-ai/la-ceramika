@@ -2,15 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import type { Game } from '@/entities/game'
 import { finishDuel, nextDuelPrompt, startDuel, type Duel } from '../api/duelApi'
-import { createDuelTransport } from './duelChannel'
-import { duelSnapshot, useDuelStore } from './duelStore'
+import { createLiveDuelTransport } from './duelLive'
+import { attackerWinsWhenPromptsRunOut, duelSnapshot, useDuelStore } from './duelStore'
 
 export function useDuelController(initialDuel: Duel, onGameUpdated: (game: Game) => void) {
   const snapshot = useDuelStore()
   const finishing = useRef(false)
   const changingPrompt = useRef(false)
+  const [exhaustionResult, setExhaustionResult] = useState<{ duelId: string; winnerId: string } | null>(null)
+  const exhaustionWinnerId = exhaustionResult?.duelId === snapshot.duel?.id ? exhaustionResult?.winnerId : null
   const [retryIndex, setRetryIndex] = useState(0)
-  const transport = useMemo(() => createDuelTransport(initialDuel.gameId), [initialDuel.gameId])
+  const transport = useMemo(() => createLiveDuelTransport(initialDuel.gameId, 'screen'), [initialDuel.gameId])
   const startMutation = useMutation({ mutationFn: startDuel })
   const promptMutation = useMutation({ mutationFn: nextDuelPrompt })
   const finishMutation = useMutation({
@@ -20,7 +22,8 @@ export function useDuelController(initialDuel: Duel, onGameUpdated: (game: Game)
   useEffect(() => {
     useDuelStore.getState().setDuel(initialDuel)
     const unsubscribe = transport.subscribe((message) => {
-      if (message.kind === 'REQUEST_SNAPSHOT') transport.publish(duelSnapshot())
+      if (message.kind === 'REQUEST_SNAPSHOT' || (message.kind === 'CONNECTION' && message.connected))
+        transport.publish(duelSnapshot())
     })
     transport.publish(duelSnapshot())
     return () => {
@@ -44,13 +47,13 @@ export function useDuelController(initialDuel: Duel, onGameUpdated: (game: Game)
   ])
 
   useEffect(() => {
-    if (snapshot.phase !== 'ACTIVE' || !snapshot.duel) return
+    if (snapshot.phase !== 'ACTIVE' || !snapshot.duel || exhaustionWinnerId) return
     let previous = performance.now()
     const interval = window.setInterval(() => {
       const now = performance.now()
       const delta = now - previous
       previous = now
-      if (changingPrompt.current) return
+      if (changingPrompt.current || finishing.current) return
       const state = useDuelStore.getState()
       if (state.activeTeamId === state.duel?.attacker.id) {
         state.setTimers(Math.max(0, state.attackerMs - delta), state.defenderMs)
@@ -59,20 +62,19 @@ export function useDuelController(initialDuel: Duel, onGameUpdated: (game: Game)
       }
     }, 100)
     return () => window.clearInterval(interval)
-  }, [snapshot.phase, snapshot.duel])
+  }, [snapshot.phase, snapshot.duel, exhaustionWinnerId])
 
   useEffect(() => {
     if (snapshot.phase !== 'ACTIVE' || finishing.current || !snapshot.duel) return
-    const loserId =
+    const timeoutWinnerId =
       snapshot.attackerMs <= 0
-        ? snapshot.duel.attacker.id
+        ? snapshot.duel.defender.id
         : snapshot.defenderMs <= 0
-          ? snapshot.duel.defender.id
+          ? snapshot.duel.attacker.id
           : null
-    if (!loserId) return
+    const winnerId = exhaustionWinnerId ?? timeoutWinnerId
+    if (!winnerId) return
     finishing.current = true
-    const winnerId =
-      loserId === snapshot.duel.attacker.id ? snapshot.duel.defender.id : snapshot.duel.attacker.id
     void finishMutation
       .mutateAsync({ duel: snapshot.duel, winnerId })
       .then(({ game }) => {
@@ -85,6 +87,7 @@ export function useDuelController(initialDuel: Duel, onGameUpdated: (game: Game)
     snapshot.defenderMs,
     snapshot.phase,
     snapshot.duel,
+    exhaustionWinnerId,
     onGameUpdated,
     finishMutation,
     retryIndex,
@@ -102,12 +105,31 @@ export function useDuelController(initialDuel: Duel, onGameUpdated: (game: Game)
 
   async function advancePrompt(passing: boolean) {
     const state = useDuelStore.getState()
-    if (!state.duel || state.phase !== 'ACTIVE' || changingPrompt.current || finishing.current) return
+    if (
+      !state.duel ||
+      state.phase !== 'ACTIVE' ||
+      state.attackerMs <= 0 ||
+      state.defenderMs <= 0 ||
+      changingPrompt.current ||
+      finishing.current ||
+      exhaustionWinnerId
+    ) return
     changingPrompt.current = true
     try {
       if (state.duel.type === 'IDENTIFY') {
         const duel = await promptMutation.mutateAsync(state.duel)
-        if (useDuelStore.getState().phase !== 'ACTIVE' || finishing.current) return
+        const current = useDuelStore.getState()
+        if (current.duel?.id !== state.duel.id || current.phase !== 'ACTIVE' || finishing.current) return
+        if (!duel) {
+          if (passing) useDuelStore.getState().pass()
+          const { attackerMs, defenderMs } = useDuelStore.getState()
+          const attackerWins = attackerWinsWhenPromptsRunOut(attackerMs, defenderMs)
+          setExhaustionResult({
+            duelId: state.duel.id,
+            winnerId: attackerWins ? state.duel.attacker.id : state.duel.defender.id,
+          })
+          return
+        }
         useDuelStore.getState().updateDuel(duel)
       }
       if (passing) useDuelStore.getState().pass()
@@ -121,6 +143,7 @@ export function useDuelController(initialDuel: Duel, onGameUpdated: (game: Game)
 
   return {
     snapshot,
+    transport,
     retryFinish: finishMutation.isError
       ? () => {
           finishing.current = false

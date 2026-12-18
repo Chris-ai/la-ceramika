@@ -1,4 +1,5 @@
 from functools import lru_cache
+from urllib.parse import quote
 
 import httpx
 
@@ -13,7 +14,12 @@ def _utm(url: str) -> str:
     return f"{url}{separator}utm_source=la_ceramica&utm_medium=referral"
 
 
-def resolve_image(category: str, prompt: str) -> dict | None:
+def resolve_image(category: str, prompt: str, image_prefix: str | None = None) -> dict | None:
+    if image_prefix is not None:
+        prefix = quote(image_prefix, safe="")
+        file_id = quote(prompt, safe="")
+        url = f"{settings.duel_r2_base_url.rstrip('/')}/{prefix}/{file_id}.webp"
+        return {"imageUrl": url, "attribution": None}
     if category in {"Logotypy marek", "Herby klubów piłkarskich"}:
         return {"imageUrl": "PROXY", "attribution": "Logo by Brandfetch"} if fetch_proxied_image(category, prompt) else None
     return _resolve_other_image(category, prompt)

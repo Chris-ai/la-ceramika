@@ -56,3 +56,7 @@ export const duelSnapshot = (): DuelSnapshot => {
   const { duel, phase, attackerMs, defenderMs, activeTeamId, winnerTeamId } = useDuelStore.getState()
   return { duel, phase, attackerMs, defenderMs, activeTeamId, winnerTeamId }
 }
+
+export function attackerWinsWhenPromptsRunOut(attackerMs: number, defenderMs: number): boolean {
+  return attackerMs === defenderMs ? Math.random() < 0.5 : attackerMs > defenderMs
+}

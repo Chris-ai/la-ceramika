@@ -147,12 +147,13 @@ function chooseBases(hexes: Coordinate[], teamCount: number): Coordinate[] {
 
 export function generateMapPreview(configuration: ValidatedGameSetup): Game {
   const payload = toGameSetupPayload(configuration)
-  const coordinates = generateConnectedHexes(payload.hexCount)
+  const hexCount = payload.teams.length * 6
+  const coordinates = generateConnectedHexes(hexCount)
   const bases = chooseBases(coordinates, configuration.teams.length)
   const baseOwners = new Map(bases.map((base, index) => [key(base), index]))
   const turnOrder = shuffled(configuration.teams.map((_, index) => index))
   return {
-    hexCount: payload.hexCount,
+    hexCount,
     teams: configuration.teams.map((team, index) => ({
       ...team,
       turnOrder: turnOrder.indexOf(index) + 1,

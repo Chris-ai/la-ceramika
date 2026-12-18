@@ -3,7 +3,17 @@ from unittest.mock import patch
 
 import httpx
 
+from app.core.config import settings
 from app.services.duel_image_service import _fetch_brand_image, fetch_proxied_image, resolve_image
+
+
+class R2ImagesTest(unittest.TestCase):
+    def test_builds_url_from_storage_prefix_and_file_id(self):
+        with patch.object(settings, "duel_r2_base_url", "https://example.com/la-ceramika/"):
+            self.assertEqual(
+                resolve_image("Zmieniona nazwa kategorii", "0001", "instruments"),
+                {"imageUrl": "https://example.com/la-ceramika/instruments/0001.webp", "attribution": None},
+            )
 
 
 class BrandImagesTest(unittest.TestCase):

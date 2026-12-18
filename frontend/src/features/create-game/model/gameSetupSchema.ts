@@ -3,20 +3,6 @@ import { teamIcons, teamColors } from '../../../entities/team/config/teamOptions
 
 export { teamIcons, teamColors }
 
-export type MapPreset = 'S' | 'M' | 'XL' | 'XXL'
-
-export function mapSizes(teamCount: number): Record<MapPreset, number> {
-  const minimum = teamCount * 6
-  const maximum = teamCount <= 3 ? 36 : 42
-  const range = maximum - minimum
-  return {
-    S: minimum,
-    M: minimum + Math.round(range / 3),
-    XL: minimum + Math.round((range * 2) / 3),
-    XXL: maximum,
-  }
-}
-
 const positiveInteger = (value: string) =>
   /^[1-9]\d*$/.test(value.trim()) && Number.isSafeInteger(Number(value.trim()))
 
@@ -35,7 +21,6 @@ export const gameSetupSchema = z
       )
       .min(2, 'Dodaj przynajmniej 2 drużyny.')
       .max(6, 'Możesz dodać maksymalnie 6 drużyn.'),
-    mapPreset: z.enum(['S', 'M', 'XL', 'XXL']),
     streakToBonus: z.string().refine(positiveInteger, 'Podaj dodatnią liczbę kroków.'),
     resurrectionEnabled: z.boolean(),
     continueSession: z.boolean().default(false),
@@ -65,7 +50,6 @@ export type ValidatedGameSetup = z.output<typeof gameSetupSchema>
 export function toGameSetupPayload(values: ValidatedGameSetup) {
   return {
     teams: values.teams.map((team, index) => ({ ...team, name: `Drużyna ${index + 1}` })),
-    hexCount: mapSizes(values.teams.length)[values.mapPreset],
     winCondition: 'ELIMINATION' as const,
     roundLimit: null,
     streakToBonus: Number(values.streakToBonus.trim()),

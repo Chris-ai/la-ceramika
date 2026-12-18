@@ -24,6 +24,46 @@ from app.services.game_statistics_service import record_move
 from app.services.territory_service import capture_enemy_hex
 
 
+LIST_ANSWERS = {
+    "Rasy psów": (
+        "Owczarek niemiecki, owczarek belgijski, border collie, owczarek australijski, labrador retriever, "
+        "golden retriever, jamnik, beagle, dalmatyńczyk, chihuahua, yorkshire terrier, maltańczyk, "
+        "shih tzu, pudel, mops, buldog francuski, buldog angielski, bokser, doberman, rottweiler, "
+        "dog niemiecki, bernardyn, berneński pies pasterski, husky syberyjski, alaskan malamute, "
+        "samojed, akita, shiba inu, corgi pembroke, sznaucer miniaturowy, cocker spaniel angielski, "
+        "cavalier king charles spaniel, jack russell terrier, west highland white terrier, "
+        "boston terrier, bichon frisé, chart afgański, greyhound, whippet, chow chow, shar pei"
+    ),
+    "Rodzaje gier karcianych": (
+        "Makao, wojna, remik, tysiąc, brydż, poker, blackjack, bakarat, kierki, wist, kanasta, "
+        "piotruś, kuku, oszust, kent, skat, cribbage, euchre, "
+        "gin rummy, Uno, Phase 10, Sabotażysta, Eksplodujące kotki, Pasjans Klondike"
+    ),
+    "Znaki zodiaku": "Baran, Byk, Bliźnięta, Rak, Lew, Panna, Waga, Skorpion, Strzelec, Koziorożec, Wodnik, Ryby",
+    "Bogowie z mitologii greckiej": (
+        "Zeus, Hera, Posejdon, Demeter, Atena, Apollo, Artemida, Ares, Afrodyta, Hefajstos, Hermes, "
+        "Dionizos, Hestia, Hades, Persefona, Hekate, Helios, Selene, Eos, Eros, Pan, Nike, Nemezis, "
+        "Iris, Hebe, Asklepios, Tyche, Hypnos, Tanatos, Gaja, Uranos, Kronos, Rea"
+    ),
+    "Królowie Polski": (
+        "Bolesław I Chrobry, Mieszko II Lambert, Bolesław II Śmiały (Szczodry), Przemysł II, Wacław II, "
+        "Władysław I Łokietek, Kazimierz III Wielki, Ludwik Węgierski, Jadwiga Andegaweńska, "
+        "Władysław II Jagiełło, Władysław III Warneńczyk, Kazimierz IV Jagiellończyk, Jan I Olbracht, "
+        "Aleksander Jagiellończyk, Zygmunt I Stary, Zygmunt II August, Henryk Walezy, Anna Jagiellonka, "
+        "Stefan Batory, Zygmunt III Waza, Władysław IV Waza, Jan II Kazimierz Waza, "
+        "Michał Korybut Wiśniowiecki, Jan III Sobieski, August II Mocny, Stanisław Leszczyński, "
+        "August III Sas, Stanisław August Poniatowski"
+    ),
+    "Stolice Europy": (
+        "Amsterdam, Andora (Andorra la Vella), Ankara, Ateny, Belgrad, Berlin, Berno, Bratysława, "
+        "Bruksela, Budapeszt, Bukareszt, Dublin, Helsinki, Kijów, Kiszyniów, Kopenhaga, Lizbona, "
+        "Londyn, Lublana, Luksemburg, Madryt, Mińsk, Monako, Moskwa, Nikozja, Oslo, Paryż, Podgorica, "
+        "Praga, Prisztina, Reykjavík, Ryga, Rzym, San Marino, Sarajewo, Skopje, Sofia, Sztokholm, "
+        "Tallinn, Tirana, Vaduz, Valletta, Warszawa, Watykan, Wiedeń, Wilno, Zagrzeb"
+    ),
+}
+
+
 def serialize_duel(session: Session, duel: Duel) -> dict:
     attacker = session.get(GameTeam, duel.attacker_team_id)
     defender = session.get(GameTeam, duel.defender_team_id)
@@ -41,9 +81,12 @@ def serialize_duel(session: Session, duel: Duel) -> dict:
         "prompt": None,
         "contentId": duel.content_id,
     }
+    if duel.type == "LIST" and (answers := LIST_ANSWERS.get(category.name)):
+        payload["prompt"] = {"imageUrl": None, "answer": answers, "attribution": None}
     if duel.type == "IDENTIFY" and duel.content_id:
         item = session.get(DuelItem, duel.content_id)
-        image = resolve_image(category.name, item.prompt) if item and item.prompt_type == "IMAGE" else None
+        duel_category = session.get(DuelCategory, duel.category_id)
+        image = resolve_image(category.name, item.prompt, duel_category.image_prefix) if item and item.prompt_type == "IMAGE" else None
         if item and item.prompt_type == "TEXT":
             payload["prompt"] = {"text": item.prompt, "imageUrl": None, "answer": item.answer, "attribution": None}
         if item and image:
@@ -75,9 +118,11 @@ def _available_identify_items(session: Session, game_id: UUID, category_id: int)
     return items
 
 
-def _assign_working_item(session: Session, duel: Duel, category_name: str) -> bool:
+def _assign_working_item(
+    session: Session, duel: Duel, category_name: str, image_prefix: str | None,
+) -> bool:
     for item in _available_identify_items(session, duel.game_id, duel.category_id):
-        if item.prompt_type != "TEXT" and resolve_image(category_name, item.prompt) is None:
+        if item.prompt_type != "TEXT" and resolve_image(category_name, item.prompt, image_prefix) is None:
             continue
         duel.content_id = item.content_id
         session.add(DuelItemUsage(game_id=duel.game_id, content_id=item.content_id))
@@ -155,11 +200,13 @@ def draw_duel(
             or_(Duel.started_at.is_not(None), Duel.status == "FINISHED"),
         ).group_by(Duel.category_id)
     ).tuples().all())
-    # Keep the existing type preference only when categories have equal usage.
+    # Repeat LIST categories only after exhausting the unused IDENTIFY prompts.
     preferred_type = "IDENTIFY" if random.random() < 0.25 else "LIST"
     random.shuffle(candidates)
     candidates.sort(key=lambda pair: (
-        counts.get(pair[0].category_id, 0), pair[0].type != preferred_type,
+        pair[0].type == "LIST" and counts.get(pair[0].category_id, 0) > 0,
+        counts.get(pair[0].category_id, 0),
+        pair[0].type != preferred_type,
     ))
 
     for duel_category, category in candidates:
@@ -173,13 +220,13 @@ def draw_duel(
             type=duel_category.type,
             status="INTRO",
         )
-        if duel.type == "LIST" or _assign_working_item(session, duel, category.name):
+        if duel.type == "LIST" or _assign_working_item(session, duel, category.name, duel_category.image_prefix):
             session.add(duel)
             return duel
     raise HTTPException(409, "Brak dostępnych haseł w aktywnych kategoriach DUEL.")
 
 
-def next_duel_prompt(session: Session, game_id: UUID, duel_id: UUID, previous_content_id: UUID | None = None) -> Duel:
+def next_duel_prompt(session: Session, game_id: UUID, duel_id: UUID, previous_content_id: UUID | None = None) -> Duel | None:
     game = session.get(Game, game_id, with_for_update=True)
     if game is None or game.status != "ACTIVE":
         raise HTTPException(409, "Gra nie jest aktywna.")
@@ -191,8 +238,9 @@ def next_duel_prompt(session: Session, game_id: UUID, duel_id: UUID, previous_co
     if previous_content_id is not None and duel.content_id != previous_content_id:
         return duel
     category = session.get(Category, duel.category_id)
-    if not _assign_working_item(session, duel, category.name):
-        raise HTTPException(409, "Brak kolejnych dostępnych obrazów w tej kategorii.")
+    duel_category = session.get(DuelCategory, duel.category_id)
+    if not _assign_working_item(session, duel, category.name, duel_category.image_prefix):
+        return None
     touch_game(game)
     session.commit()
     session.refresh(duel)

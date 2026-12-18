@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     )
     brandfetch_api_key: str = ""
     unsplash_access_key: str = ""
+    duel_r2_base_url: str = "https://pub-288f6d3736f24e44ba0e1e3d565f0061.r2.dev/la-ceramika"
 
     @field_validator("database_url")
     @classmethod

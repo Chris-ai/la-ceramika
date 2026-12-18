@@ -102,15 +102,17 @@ export function DuelView({
                     )}
                   </small>
                 )}
-                {host && duel.prompt.answer && (
-                  <span className="duel-identify-prompt__answer">Odpowiedź: {duel.prompt.answer}</span>
-                )}
               </>
             ) : (
               <>
                 <span>Podaj przykład</span>
                 <h1>{duel.category}</h1>
               </>
+            )}
+            {host && duel.prompt?.answer && (
+              <span className="duel-identify-prompt__answer">
+                {duel.type === 'LIST' ? 'Odpowiedzi: ' : 'Odpowiedź: '}{duel.prompt.answer}
+              </span>
             )}
           </div>
         )}

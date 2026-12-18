@@ -12,7 +12,6 @@ const valid = {
     { color: teamColors[0].value, avatar: teamIcons[0].id },
     { color: teamColors[1].value, avatar: teamIcons[1].id },
   ],
-  mapPreset: 'M',
   streakToBonus: '3',
   resurrectionEnabled: true,
 }
@@ -59,7 +58,7 @@ test('submit automatycznie nadaje nazwy i normalizuje liczby, a eliminacja nie m
     payload.teams.map((team) => team.name),
     ['Drużyna 1', 'Drużyna 2'],
   )
-  assert.equal(payload.hexCount, 20)
+  assert.equal('hexCount' in payload, false)
   assert.equal(payload.streakToBonus, 3)
   assert.equal(payload.roundLimit, null)
 })

@@ -39,7 +39,6 @@ export function GameSetupForm({ onSubmit, onCancel, extraAction }: GameSetupForm
         { color: teamColors[0].value, avatar: teamIcons[0].id },
         { color: teamColors[1].value, avatar: teamIcons[1].id },
       ],
-      mapPreset: 'M',
       streakToBonus: '3',
       resurrectionEnabled: true,
       continueSession: false,
@@ -47,7 +46,6 @@ export function GameSetupForm({ onSubmit, onCancel, extraAction }: GameSetupForm
   })
   const { fields, append, remove } = useFieldArray({ control, name: 'teams' })
   const teams = useWatch({ control, name: 'teams' }) ?? []
-  const mapPreset = useWatch({ control, name: 'mapPreset' }) ?? 'M'
 
   function addTeam() {
     if (teams.length >= 6) return
@@ -85,38 +83,15 @@ export function GameSetupForm({ onSubmit, onCancel, extraAction }: GameSetupForm
             </div>
             <form noValidate onSubmit={handleSubmit(onValidSubmit)}>
               <div className="form-grid">
-                <div className="board-and-teams">
-                  <fieldset className="form-section">
-                    <legend>Plansza</legend>
-
-                    <div className="map-size-options" role="group" aria-label="Rozmiar mapy">
-                      {(['S', 'M', 'XL', 'XXL'] as const).map((preset) => (
-                        <button
-                          type="button"
-                          aria-pressed={mapPreset === preset}
-                          key={preset}
-                          className={`map-size-button ${mapPreset === preset ? 'map-size-button--selected' : ''}`}
-                          onClick={() => {
-                            setValue('mapPreset', preset, { shouldDirty: true, shouldValidate: true })
-                            setSubmitted(null)
-                          }}
-                        >
-                          <strong>{preset}</strong>
-                        </button>
-                      ))}
-                    </div>
-                  </fieldset>
-
-                  <TeamFields
-                    fields={fields}
-                    teams={teams}
-                    errors={errors}
-                    setValue={setValue}
-                    onAdd={addTeam}
-                    onRemove={removeTeam}
-                    onChange={() => setSubmitted(null)}
-                  />
-                </div>
+                <TeamFields
+                  fields={fields}
+                  teams={teams}
+                  errors={errors}
+                  setValue={setValue}
+                  onAdd={addTeam}
+                  onRemove={removeTeam}
+                  onChange={() => setSubmitted(null)}
+                />
 
                 <fieldset className="form-section">
                   <legend>Ustawienia rozgrywki</legend>

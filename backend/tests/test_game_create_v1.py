@@ -9,7 +9,7 @@ class GameCreateV1Test(unittest.TestCase):
     def payload(self, **extra):
         return dict(teams=[{"color": "#91abea", "avatar": "owl"},
                            {"color": "#f28e9a", "avatar": "rocket"}],
-                    hexCount=12, streakToBonus=3, resurrectionEnabled=True, **extra)
+                    streakToBonus=3, resurrectionEnabled=True, **extra)
 
     def test_defaults_to_elimination_without_round_limit(self):
         setup = GameCreate(**self.payload())

@@ -65,6 +65,7 @@ class DuelCategory(Base):
     __tablename__ = "duel_category"
     category_id: Mapped[int] = mapped_column(ForeignKey("category.id", ondelete="CASCADE"), primary_key=True)
     type: Mapped[str] = mapped_column(String(10))
+    image_prefix: Mapped[str | None] = mapped_column(String(120))
 
 
 class DuelItem(Base):

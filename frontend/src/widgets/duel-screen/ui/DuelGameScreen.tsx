@@ -1,6 +1,6 @@
-import { useEffect, useEffectEvent, useMemo } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import type { Game } from '@/entities/game'
-import { createDuelTransport, useDuelController, type Duel } from '@/features/duel-control'
+import { useDuelController, type Duel, type DuelCommand } from '@/features/duel-control'
 
 import { DuelView } from './DuelView'
 import './DuelScreen.css'
@@ -14,11 +14,11 @@ export function DuelGameScreen({
   onGameUpdated(game: Game): void
   onReturn(): void
 }) {
-  const { snapshot, isStarting, isPromptLoading, error, begin, pass, switchPlayer, retryFinish } =
+  const { snapshot, transport, isStarting, isPromptLoading, error, begin, pass, switchPlayer, retryFinish } =
     useDuelController(initialDuel, onGameUpdated)
 
-  const transport = useMemo(() => createDuelTransport(initialDuel.gameId), [initialDuel.gameId])
-  const handleCommand = useEffectEvent((command: string) => {
+  const handleCommand = useEffectEvent((command: DuelCommand, duelId: string) => {
+    if (snapshot.duel?.id !== duelId) return
     if (command === 'START' && snapshot.phase === 'INTRO' && !isStarting) void begin().catch(() => undefined)
     if (command === 'PASS' && snapshot.phase === 'ACTIVE' && !isPromptLoading)
       void pass().catch(() => undefined)
@@ -27,13 +27,9 @@ export function DuelGameScreen({
     if (command === 'RETURN' && snapshot.phase === 'RESULT') onReturn()
   })
   useEffect(() => {
-    const unsubscribe = transport.subscribe((message) => {
-      if (message.kind === 'COMMAND') handleCommand(message.command)
+    return transport.subscribe((message) => {
+      if (message.kind === 'COMMAND') handleCommand(message.command, message.duelId)
     })
-    return () => {
-      unsubscribe()
-      transport.close()
-    }
   }, [transport])
   return (
     <div className="duel-game-screen">

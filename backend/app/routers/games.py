@@ -94,7 +94,8 @@ def activate_duel(game_id: UUID, duel_id: UUID, session: Session = Depends(get_d
 
 @router.post("/{game_id}/duels/{duel_id}/next-prompt")
 def advance_duel_prompt(game_id: UUID, duel_id: UUID, payload: NextDuelPrompt, session: Session = Depends(get_db)):
-    return serialize_duel(session, next_duel_prompt(session, game_id, duel_id, payload.previousContentId))
+    duel = next_duel_prompt(session, game_id, duel_id, payload.previousContentId)
+    return serialize_duel(session, duel) if duel is not None else None
 
 
 @router.get("/{game_id}/duels/{duel_id}/prompt-image")

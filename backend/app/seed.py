@@ -1,12 +1,12 @@
 import json
 from pathlib import Path
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.models import (
-    Category, Content, Duel, DuelCategory, DuelItem, DuelItemUsage, MoreLess,
+    Category, Content, DuelCategory, DuelItem, MoreLess,
     QuizOption, QuizQuestion, RushTask,
 )
 
@@ -18,70 +18,44 @@ def load(name: str) -> dict:
 
 
 def seed_duel_identify_items(session: Session) -> int:
-    data = load("la_ceramica_duel_identify_items.json")
+    legacy = load("la_ceramica_duel_identify_items.json")
+    catalog = [
+        (name, "IMAGE", None, {prompt: answer for answer, prompt in items.items()})
+        for name, items in legacy.items()
+    ]
+    catalog.extend([
+        ("Absolutne kino", "IMAGE", "absolute-cinema", load("duel_absolute-cinema.json")),
+        ("Superbohaterowie – obrazki", "IMAGE", "superheroes", load("duel_superheroes.json")),
+        ("Dzieła sztuki", "IMAGE", "works-of-art", load("duel_works-of-art.json")),
+        ("Instrumenty", "IMAGE", "instruments", load("duel_instruments.json")),
+        ("Rebusy", "TEXT", None, load("duel_rebuses.json")),
+        ("Wisielec", "TEXT", None, load("duel_wisielec.json")),
+    ])
     inserted = 0
-    removed_category = session.scalar(
-        select(DuelCategory)
-        .join(Category, Category.id == DuelCategory.category_id)
-        .where(Category.name == "Kontury państw")
-    )
-    if removed_category:
-        removed_ids = list(
-            session.scalars(
-                select(DuelItem.content_id).where(
-                    DuelItem.duel_category_id == removed_category.category_id
-                )
-            )
-        )
-        if removed_ids:
-            session.execute(update(Duel).where(Duel.content_id.in_(removed_ids)).values(content_id=None))
-            session.execute(delete(DuelItemUsage).where(DuelItemUsage.content_id.in_(removed_ids)))
-            session.execute(delete(DuelItem).where(DuelItem.content_id.in_(removed_ids)))
-            session.execute(delete(Content).where(Content.id.in_(removed_ids)))
-        session.delete(removed_category)
-    allowed_categories = set(data)
-    identify_categories = list(
-        session.execute(
-            select(DuelCategory, Category)
-            .join(Category, Category.id == DuelCategory.category_id)
-            .where(DuelCategory.type == "IDENTIFY")
-        )
-    )
-    for duel_category, category_record in identify_categories:
-        if category_record.name not in allowed_categories and category_record.name != "Kontury państw":
-            session.delete(duel_category)
-    for category_name, items in data.items():
-        duel_category = session.scalar(
-            select(DuelCategory)
-            .join(Category, Category.id == DuelCategory.category_id)
-            .where(Category.name == category_name, DuelCategory.type == "IDENTIFY")
-        )
-        if duel_category is None:
-            category_record = session.scalar(select(Category).where(Category.name == category_name))
-            if category_record is None:
-                category_record = Category(name=category_name, active=True)
-                session.add(category_record)
-                session.flush()
-            duel_category = DuelCategory(category_id=category_record.id, type="IDENTIFY")
-            session.add(duel_category)
+    for category_name, prompt_type, image_prefix, desired in catalog:
+        category = session.scalar(select(Category).where(Category.name == category_name))
+        if category is None:
+            category = Category(name=category_name, active=True)
+            session.add(category)
             session.flush()
-        desired = {prompt: answer for answer, prompt in items.items()}
+        duel_category = session.get(DuelCategory, category.id)
+        if duel_category is None:
+            duel_category = DuelCategory(category_id=category.id, type="IDENTIFY")
+            session.add(duel_category)
+        elif duel_category.type != "IDENTIFY":
+            continue
+        duel_category.image_prefix = image_prefix
+        session.flush()
         existing = {
             item.prompt: item
             for item in session.scalars(
                 select(DuelItem).where(DuelItem.duel_category_id == duel_category.category_id)
             )
         }
-        stale = [item for prompt, item in existing.items() if prompt not in desired]
-        stale_ids = [item.content_id for item in stale]
-        if stale_ids:
-            session.execute(update(Duel).where(Duel.content_id.in_(stale_ids)).values(content_id=None))
-            session.execute(delete(DuelItemUsage).where(DuelItemUsage.content_id.in_(stale_ids)))
-            session.execute(delete(DuelItem).where(DuelItem.content_id.in_(stale_ids)))
-            session.execute(delete(Content).where(Content.id.in_(stale_ids)))
         for prompt, answer in desired.items():
             if prompt in existing:
                 existing[prompt].answer = answer
+                existing[prompt].prompt_type = prompt_type
                 continue
             content = Content(type="DUEL", active=True)
             session.add(content)
@@ -90,7 +64,7 @@ def seed_duel_identify_items(session: Session) -> int:
                 DuelItem(
                     content_id=content.id,
                     duel_category_id=duel_category.category_id,
-                    prompt_type="IMAGE",
+                    prompt_type=prompt_type,
                     prompt=prompt,
                     answer=answer,
                 )

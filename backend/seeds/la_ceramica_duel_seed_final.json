@@ -9,27 +9,11 @@
   },
   "list_categories": [
     {
-      "name": "Państwa Europy",
-      "type": "LIST"
-    },
-    {
       "name": "Marki samochodów",
       "type": "LIST"
     },
     {
-      "name": "Kluby piłkarskie",
-      "type": "LIST"
-    },
-    {
-      "name": "Superbohaterowie",
-      "type": "LIST"
-    },
-    {
-      "name": "Filmy animowane",
-      "type": "LIST"
-    },
-    {
-      "name": "Postacie z Harry’ego Pottera",
+      "name": "Postacie fikcyjne",
       "type": "LIST"
     },
     {
@@ -37,7 +21,11 @@
       "type": "LIST"
     },
     {
-      "name": "Rzeczy, które znajdziesz w kuchni",
+      "name": "Gry planszowe",
+      "type": "LIST"
+    },
+    {
+      "name": "Znaki zodiaku",
       "type": "LIST"
     },
     {
@@ -45,39 +33,27 @@
       "type": "LIST"
     },
     {
-      "name": "Seriale",
+      "name": "Bogowie z mitologii greckiej",
       "type": "LIST"
     },
     {
-      "name": "Imiona żeńskie",
+      "name": "Rasy psów",
       "type": "LIST"
     },
     {
-      "name": "Imiona męskie",
+      "name": "Rodzaje kart",
       "type": "LIST"
     },
     {
-      "name": "Rzeczy, które można otworzyć",
+      "name": "Rodzaje gier karcianych",
       "type": "LIST"
     },
     {
-      "name": "Rzeczy, które mają przyciski",
+      "name": "Stolice Europy",
       "type": "LIST"
     },
     {
-      "name": "Zawody",
-      "type": "LIST"
-    },
-    {
-      "name": "Miasta w województwie podlaskim",
-      "type": "LIST"
-    },
-    {
-      "name": "Celebryci i influencerzy",
-      "type": "LIST"
-    },
-    {
-      "name": "Stolice państw",
+      "name": "Królowie Polski",
       "type": "LIST"
     },
     {

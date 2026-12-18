@@ -49,10 +49,6 @@
   padding: 26px 34px 28px;
 }
 
-.board-and-teams {
-  display: grid;
-  gap: 22px;
-}
 .form-section {
   min-width: 0;
   margin: 0;
@@ -65,36 +61,6 @@
   padding: 0 7px;
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-bold);
-}
-.map-size-options {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-.map-size-button {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  min-width: 0;
-  min-height: 72px;
-  padding: 7px 3px;
-  border: 1.5px solid var(--color-border);
-  border-radius: 10px;
-  background: var(--color-white);
-  color: var(--color-border);
-  font: inherit;
-  cursor: pointer;
-}
-.map-size-button strong {
-  font-size: var(--font-size-2xl);
-  line-height: var(--line-height-tight);
-}
-.map-size-button--selected {
-  background: var(--color-accent-soft);
-  box-shadow: 2px 3px 0 var(--color-border);
-}
-.map-size-button:hover {
-  background: var(--color-interaction-soft);
 }
 .section-label {
   margin-bottom: 10px;
@@ -362,9 +328,6 @@ button:focus-visible,
   }
   .choice-grid {
     grid-template-columns: 1fr;
-  }
-  .map-size-options {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .form-footer {
     padding: 18px 20px;

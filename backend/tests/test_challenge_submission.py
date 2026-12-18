@@ -154,8 +154,7 @@ class SubmissionTest(unittest.TestCase):
             payload = serialize_duel(self.session, duel)
             self.assertEqual(payload["prompt"]["text"], "Stolica Polski")
             self.assertIsNone(payload["prompt"]["imageUrl"])
-            with self.assertRaises(HTTPException):
-                next_duel_prompt(self.session, self.game.id, duel.id, content.id)
+            self.assertIsNone(next_duel_prompt(self.session, self.game.id, duel.id, content.id))
 
     def test_duplicate_next_player_does_not_skip_another_team(self):
         self.game.base_move_used = True
@@ -186,7 +185,7 @@ class SubmissionTest(unittest.TestCase):
         self.assertEqual(start_duel(self.session, self.game.id, duel_id).id, duel_id)
         self.assertFalse(self.game.base_move_used)
 
-    def test_duel_draw_tries_unused_categories_before_repeating_a_played_one(self):
+    def test_duel_draw_uses_remaining_prompts_before_repeating_list_categories(self):
         self.session.execute(update(Category).values(active=False))
         played = Category(name=f"Played {self.game.id}")
         unused = Category(name=f"Unused {self.game.id}")
@@ -203,6 +202,12 @@ class SubmissionTest(unittest.TestCase):
                 game_id=self.game.id, target_hex_id=self.enemy.id,
                 attacker_team_id=self.teams[0].id, defender_team_id=self.teams[1].id,
                 category_id=played.id, type="LIST", status="FINISHED",
+            ))
+        for _ in range(3):
+            self.session.add(Duel(
+                game_id=self.game.id, target_hex_id=self.enemy.id,
+                attacker_team_id=self.teams[0].id, defender_team_id=self.teams[1].id,
+                category_id=unused.id, type="IDENTIFY", status="FINISHED",
             ))
         content = Content(type="DUEL")
         self.session.add(content)
@@ -253,3 +258,6 @@ class SubmissionTest(unittest.TestCase):
             self.assertEqual(first_image, duel_prompt_image(self.session, self.game.id, duel.id, first["contentId"]))
             legacy = get_duel_prompt_image(self.game.id, duel.id, None, self.session)
             self.assertEqual(legacy.headers["cache-control"], "no-store")
+            self.assertIsNone(next_duel_prompt(self.session, self.game.id, duel.id, second["contentId"]))
+            self.assertEqual(duel.status, "ACTIVE")
+            self.assertEqual(duel.content_id, second["contentId"])
